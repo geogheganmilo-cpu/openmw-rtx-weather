@@ -98,6 +98,39 @@ leaves the denoiser and the upscaler less to hide when the camera moves. Each ra
 
 Takes effect at once.
 
+### wet weather
+
+| Type | Default |
+|---|---|
+| boolean | true |
+
+Whether rain soaks what it falls on. Outdoor surfaces darken and turn glossy as rain falls, the tops of things most and
+walls about a third as much, and dry out again once it stops. Rain and thunderstorms soak; snow, ash and blight do not.
+How soaked the ground is moves with the game's clock, so waiting through a storm soaks it too.
+
+Takes effect at once.
+
+### wet soak hours
+
+| Type | Range | Default |
+|---|---|---|
+| float | 0.1 to 24 | 1.0 |
+
+In-game hours of steady rain that soak the open ground through. A thunderstorm soaks at this pace and rain a little
+slower.
+
+Takes effect at once.
+
+### wet dry hours
+
+| Type | Range | Default |
+|---|---|---|
+| float | 0.1 to 48 | 4.0 |
+
+In-game hours without rain that dry the ground out again.
+
+Takes effect at once.
+
 ## Upstream settings the fork changes
 
 ### `[Video] resolution x`, `resolution y`

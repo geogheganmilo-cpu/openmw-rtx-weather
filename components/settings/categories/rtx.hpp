@@ -52,5 +52,14 @@ namespace Settings
         /// How many bounce rays the eye's surface traces a frame: `Rtx::SamplingSwitches::mBounceRays`.
         SettingValue<std::int32_t> mBounceRays{ mIndex, "RTX", "bounce rays",
             makeClampSanitizerInt(1, sMaxBounceRays) };
+
+        /// Whether rain soaks what it falls on: `Rtx::Wetness` on the host and `wetted` in the trace.
+        SettingValue<bool> mWetWeather{ mIndex, "RTX", "wet weather" };
+
+        /// In-game hours of steady rain that soak the open ground through (`Rtx::WetnessPace::mSoakHours`).
+        SettingValue<float> mWetSoakHours{ mIndex, "RTX", "wet soak hours", makeClampSanitizerFloat(0.1f, 24.0f) };
+
+        /// In-game hours without rain that dry it out again (`Rtx::WetnessPace::mDryHours`).
+        SettingValue<float> mWetDryHours{ mIndex, "RTX", "wet dry hours", makeClampSanitizerFloat(0.1f, 48.0f) };
     };
 }

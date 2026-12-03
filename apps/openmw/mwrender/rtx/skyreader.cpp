@@ -105,6 +105,16 @@ namespace MWRender
         mMoonFaces = Rtx::MoonFaces{};
     }
 
+    void SkyReader::soak(const WorldState& world)
+    {
+        const Rtx::WetnessPace pace{
+            .mSoakHours = Settings::rtx().mWetSoakHours.get(),
+            .mDryHours = Settings::rtx().mWetDryHours.get(),
+        };
+        mWetness.step(
+            world.mGameTime, Rtx::rainFalling(world.mWeatherId, world.mNextWeatherId, world.mWeatherTransition), pace);
+    }
+
     Rtx::WorldReading SkyReader::read(const SkyState& sky, const WorldState& world, const Precipitation& falling,
         const double seconds, const float reach) const
     {
@@ -233,6 +243,8 @@ namespace MWRender
             .mSkySeconds = mClock.mSeconds,
 
             .mRainOnWater = falling.getRainOnWater(),
+
+            .mWetness = Settings::rtx().mWetWeather.get() ? mWetness.get() : 0.0f,
 
             // The top of the box the rasterizer's `PrecipitationOccluder::update` draws its depth
             // map from: the precipitation's own range and a cell over it, above the eye. Nought

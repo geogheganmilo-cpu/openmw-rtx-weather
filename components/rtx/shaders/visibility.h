@@ -353,6 +353,13 @@ namespace Rtx::Shaders
         /// map from (the precipitation's own range and a cell's height over it).
         float mShelterHeight;
 
+        /// How soaked the open ground is, from nought to one: the host's `Rtx::Wetness`, nought in a room and
+        /// where `wet weather` is off. `wetted` darkens and glosses what it resolves by it.
+        float mWetness;
+
+        /// How much standing water a soaked ground holds, from nought to two: read by nothing yet, and nought.
+        float mPuddles;
+
         /// How many columns and rows of froxels stand in front of the camera. **The froxel grid, said
         /// once**: `puffLight`, `fogVolumeAlong` and `fogVolumeWas` read it, and `textureSize` is a
         /// driver query for a pair of integers `FogVolume` holds on the host for the whole frame.
@@ -463,11 +470,11 @@ namespace Rtx::Shaders
 
     // Pinned for the reason `scene.h` gives: the side that writes these bytes and the side that reads
     // them are different compilers.
-    static_assert(offsetof(VisibilityConstants, mTables) == 1480, "GpuTables must land eight-aligned and last");
+    static_assert(offsetof(VisibilityConstants, mTables) == 1488, "GpuTables must land eight-aligned and last");
     static_assert(offsetof(VisibilityConstants, mTables)
             == offsetof(VisibilityConstants, mPreviousJitter) + sizeof(VisibilityConstants::mPreviousJitter),
         "no implicit pad before GpuTables: name one, so a copy carries it and a comparison reads it");
-    static_assert(sizeof(VisibilityConstants) == 1720, "VisibilityConstants must be scalar-packed on every side");
+    static_assert(sizeof(VisibilityConstants) == 1728, "VisibilityConstants must be scalar-packed on every side");
     static_assert(sizeof(PuffConstants) == 152, "PuffConstants must be scalar-packed on every side");
 #endif
 

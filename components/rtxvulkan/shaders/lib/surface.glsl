@@ -589,6 +589,49 @@ vec2 shiftToRelief(inout TexturePoint point, Hit hit, GpuMaterial material, vec3
 ///        at Balmora or in the census office. The albedo, the reflectance and the roughness are read
 ///        either way, because the energy the hit sends back is theirs.
 /// @param normalMap `NORMAL_MAP_MARCHES`, `NORMAL_MAP_STORED` or `NORMAL_MAP_UNREAD`, a constant of the call.
+/// How much of the tops of things' soaking a wall takes: rain blown onto it, and running down it.
+const float WET_WALL_SHARE = 0.35;
+
+/// What a soaked surface keeps of its albedo: water filling the pores of stone, earth and wood darkens them.
+const float WET_DARKENING = 0.6;
+
+/// A film of water's reflectance at normal incidence, which a surface with no lobe of its own takes on.
+const float WET_F0 = 0.02;
+
+/// The roughness a soaked surface comes down to: the tops of things, where water stands as a film, and walls,
+/// where it runs.
+const float WET_FLOOR_ROUGHNESS = 0.25;
+const float WET_WALL_ROUGHNESS = 0.5;
+
+/// How much a light of its own must glow before rain stops darkening it: a lamp's card or a lit window that the
+/// rain darkened would dim its own light.
+const float WET_GLOW_FLOOR = 0.2;
+
+/// Soaks what `resolve` built by how soaked the open ground is (`VisibilityConstants::mWetness`): darker, and
+/// glossy as a film of water is. The tops of things all the way and walls by `WET_WALL_SHARE`; nothing seen from
+/// below, the underside of a bridge or an eave. **One path**: at `mWetness` nought, which is every room, every
+/// factor is one and every mix keeps what it had.
+///
+/// Up is the world's +Z, and the plane and not the shading normal says which way a surface faces, so a normal
+/// map's relief does not dry the side of each bump.
+void wetted(inout Surface surface)
+{
+    const float up = surface.mGeometric.z;
+    const float tops = clamp((up - 0.2) / 0.6, 0.0, 1.0);
+    const float notBelow = clamp((up + 0.5) / 0.5, 0.0, 1.0);
+    const vec3 glow = surface.mEmissiveColour;
+    const float dull = 1.0 - step(WET_GLOW_FLOOR, max(max(glow.r, glow.g), glow.b));
+    const float wet = frame.mWetness * max(tops, WET_WALL_SHARE * notBelow) * dull;
+
+    const float darkened = mix(1.0, WET_DARKENING, wet);
+    surface.mAlbedo *= darkened;
+    surface.mAmbientAlbedo *= darkened;
+
+    surface.mSpecular = max(surface.mSpecular, vec3(WET_F0 * wet));
+    const float film = mix(WET_WALL_ROUGHNESS, WET_FLOOR_ROUGHNESS, tops);
+    surface.mRoughness = mix(surface.mRoughness, min(surface.mRoughness, film), wet);
+}
+
 Surface resolve(Hit hit, vec3 origin, vec3 direction, bool detailed, uint normalMap)
 {
     Surface surface = noSurface(origin);
@@ -1029,6 +1072,8 @@ Surface resolve(Hit hit, vec3 origin, vec3 direction, bool detailed, uint normal
     surface.mSheetAdded = lit ? vec3(0.0) : sheet;
     surface.mAlbedo = lit ? min(surface.mAlbedo + sheet, vec3(1.0)) : surface.mAlbedo;
     surface.mAmbientAlbedo = lit ? min(surface.mAmbientAlbedo + sheet, vec3(1.0)) : surface.mAmbientAlbedo;
+
+    wetted(surface);
 
     return surface;
 }

@@ -19,7 +19,8 @@ namespace Rtx
             .mSunGlare = parts.mSunGlare,
             .mDrawsSprites = (parts.mCamera.mRayMask & Shaders::MASK_PARTICLE) != 0,
             .mSea = held.getCounts().mWater > 0 || !std::isinf(parts.mCamera.mWaterLevel),
-            .mMapped = held.getCounts().mMapped > 0,
+            // Wet ground has a lobe whether or not the scene placed a map (`wetted`).
+            .mMapped = held.getCounts().mMapped > 0 || parts.mCamera.mWetness > 0.0f,
             .mRelief = parts.mSampling.mRelief && held.getCounts().mRelief > 0,
             .mSeenThrough = held.getCounts().mSeenThrough > 0,
             .mLamps = held.getBuffers().getLightGrid().getLightCount() > 0,

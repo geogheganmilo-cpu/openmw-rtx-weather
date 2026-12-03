@@ -277,6 +277,7 @@ openmw_rtx_layer(
         world/skylight.cpp
         world/sunglare.cpp
         world/weather.cpp
+        world/wetness.cpp
     HEADERS
         world/atmosphere.hpp
         world/fogbuilder.hpp
@@ -287,6 +288,7 @@ openmw_rtx_layer(
         world/skylight.hpp
         world/sunglare.hpp
         world/weather.hpp
+        world/wetness.hpp
 )
 
 openmw_rtx_layer(

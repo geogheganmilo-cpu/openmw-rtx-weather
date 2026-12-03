@@ -172,6 +172,10 @@ namespace Rtx
         constants.mRainOnWater = reading.mRainOnWater;
         constants.mShelterHeight = reading.mShelterHeight;
 
+        // A room's floor is never rained on, whatever the weather outside left it.
+        constants.mWetness = reading.mOutdoors ? reading.mWetness : 0.0f;
+        constants.mPuddles = 0.0f;
+
         options.mExposureBias = light.mExposureBias;
         options.mGlare = reading.mSunGlare;
         options.mNightEye = reading.mNightEye;

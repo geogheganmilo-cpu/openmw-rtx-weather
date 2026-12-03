@@ -1,0 +1,57 @@
+# The weather fork's own build: the Windows package alone, with the compiler cache, so a change after the first
+# build compiles only what it touched. On every push to master, where the cache is saved (`openmw-deps` saves on
+# master alone), and by hand. The release workflow stays as it is for a build from nothing.
+name: Weather build
+
+on:
+  push:
+    branches: [master]
+    paths-ignore:
+      - "docs/**"
+      - ".notes/**"
+      - "**.md"
+  workflow_dispatch:
+
+permissions: {}
+
+# A newer push makes the build before it moot.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-package:
+    name: windows-package
+    runs-on: windows-2025-vs2026
+    permissions:
+      contents: read
+    timeout-minutes: 300
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The whole history and its tags: the build names itself from them (`cmake/GitVersion.cmake`).
+          fetch-depth: 0
+
+      - uses: $/.github/actions/openmw-deps
+        with:
+          cache: true
+          cache-key: weather-windows-package
+          ccache-size: 4000M
+
+      - name: Name
+        run: echo "ARCHIVE_NAME=weather-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Package
+        run: python omw archive "$ARCHIVE_NAME"
+
+      - name: Archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: openmw-${{ env.ARCHIVE_NAME }}-windows-package
+          path: out/dist
+          if-no-files-found: error
+          compression-level: 6

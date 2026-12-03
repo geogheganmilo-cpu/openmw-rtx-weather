@@ -105,14 +105,34 @@ namespace MWRender
         mMoonFaces = Rtx::MoonFaces{};
     }
 
+    namespace
+    {
+        /// What the weather lets fall this frame, as `Rtx::GroundWeather` reads it.
+        Rtx::WeatherFall fallOf(const WorldState& world)
+        {
+            return Rtx::weatherFalling(world.mWeatherId, world.mNextWeatherId, world.mWeatherTransition);
+        }
+
+        /// How much denser the open air is for the fog it banked up, at `fog build up`: up to two and a half
+        /// times at one, with the layer lowered toward the ground and more of it banked than even.
+        void bankUp(Rtx::Fog& air, const float mist, const float buildUp)
+        {
+            const float banked = std::clamp(mist * buildUp, 0.0f, 2.0f);
+            air.mExtinction *= 1.0f + 1.5f * banked;
+            air.mLift *= std::max(1.0f - 0.3f * banked, 0.4f);
+            air.mUniform *= std::max(1.0f - 0.35f * banked, 0.3f);
+        }
+    }
+
     void SkyReader::soak(const WorldState& world)
     {
-        const Rtx::WetnessPace pace{
+        const Rtx::GroundPace pace{
             .mSoakHours = Settings::rtx().mWetSoakHours.get(),
             .mDryHours = Settings::rtx().mWetDryHours.get(),
+            .mSnowHours = Settings::rtx().mSnowCoverHours.get(),
+            .mMeltHours = Settings::rtx().mSnowMeltHours.get(),
         };
-        mWetness.step(
-            world.mGameTime, Rtx::rainFalling(world.mWeatherId, world.mNextWeatherId, world.mWeatherTransition), pace);
+        mGround.step(world.mGameTime, world.mGameHour, fallOf(world), pace);
     }
 
     Rtx::WorldReading SkyReader::read(const SkyState& sky, const WorldState& world, const Precipitation& falling,
@@ -174,7 +194,11 @@ namespace MWRender
             .mWind = weather.mBaseWindSpeed,
         };
         const auto openAir = world.mLocation == Location::Exterior ? &Rtx::exteriorFog : &Rtx::quasiExteriorFog;
-        const Rtx::Fog air = room.has_value() ? room->mFog : openAir(open, reach);
+        Rtx::Fog air = room.has_value() ? room->mFog : openAir(open, reach);
+
+        // The fog the weather has banked up over the open air (`Rtx::GroundWeather::getMist`): never a room's.
+        if (!room.has_value())
+            bankUp(air, mGround.getMist(), Settings::rtx().mFogBuildUp.get());
 
         // Before the frame rather than into it, because the deck is lit by them (`Rtx::deckLight`).
         std::array<Rtx::MoonPlacement, 2> moons{};
@@ -244,7 +268,9 @@ namespace MWRender
 
             .mRainOnWater = falling.getRainOnWater(),
 
-            .mWetness = Settings::rtx().mWetWeather.get() ? mWetness.get() : 0.0f,
+            .mWetness = Settings::rtx().mWetWeather.get() ? mGround.getWetness() : 0.0f,
+            .mSnow = Settings::rtx().mSnowCover.get() ? mGround.getSnow() : 0.0f,
+            .mRainFalling = Settings::rtx().mWetWeather.get() ? fallOf(world).mRain : 0.0f,
 
             // The top of the box the rasterizer's `PrecipitationOccluder::update` draws its depth
             // map from: the precipitation's own range and a cell over it, above the eye. Nought

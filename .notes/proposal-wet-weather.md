@@ -39,6 +39,22 @@ Ground mist at dawn and off drying ground is a later step, in the fog volume.
 4. **Settings** in `[RTX]`: `wet weather = true`, `puddles = 1.0` (0..2), `wet soak hours = 1.0`,
    `wet dry hours = 4.0`.
 
+## Grown since: the whole weather (the user's ask)
+
+As close as the trace can come to the Reddit rain-shader video: soaked ground with the drops ringing on it
+everywhere, rain that thickens the air, plus snow that settles and fog that builds up.
+
+- **Rings on soaked ground**: `groundRings` in `surface.glsl`, the sea's lattice turned a key apart, tilting the
+  shading normal and shading crest and trough on the tops of things once the ground is soaked, while
+  `mRainFalling` (the weather's own rain, not the ini's water ripples) is above nought.
+- **Snow cover**: `GroundWeather::getSnow`, settling under snow and blizzard, melting after, faster in rain;
+  the tops whiten through a world-space noise so a cover partway there lies in patches.
+- **Fog that builds up**: `GroundWeather::getMist` banks the open air toward fog, half of rain, the mist off
+  drying ground and a dawn's, over three quarters of an hour; `bankUp` thickens the extinction and lowers the
+  layer by `fog build up`.
+- **Still to come**: the shelter map (roofs keep it dry and snow-free), standing water, wind on the rain's
+  slant, and whatever the user means by weather patterns.
+
 ## Order of work
 
 1. Host wetness + frame-block fields + `wetted` with exposure = 1 everywhere outdoors (no map yet):

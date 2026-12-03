@@ -175,6 +175,8 @@ namespace Rtx
         // A room's floor is never rained on, whatever the weather outside left it.
         constants.mWetness = reading.mOutdoors ? reading.mWetness : 0.0f;
         constants.mPuddles = 0.0f;
+        constants.mSnow = reading.mOutdoors ? reading.mSnow : 0.0f;
+        constants.mRainFalling = reading.mOutdoors ? reading.mRainFalling : 0.0f;
 
         options.mExposureBias = light.mExposureBias;
         options.mGlare = reading.mSunGlare;

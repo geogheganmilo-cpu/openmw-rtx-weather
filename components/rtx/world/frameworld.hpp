@@ -62,9 +62,11 @@ namespace Rtx
 
         float mRainOnWater = 0.0f;
 
-        /// How soaked the open ground is, from nought to one (`Rtx::Wetness`). The frame block carries it only
-        /// outdoors.
+        /// How soaked the open ground is, how much snow lies on it, and how hard rain falls on it now, each from
+        /// nought to one (`Rtx::GroundWeather`, `Rtx::WeatherFall`). The frame block carries them only outdoors.
         float mWetness = 0.0f;
+        float mSnow = 0.0f;
+        float mRainFalling = 0.0f;
 
         /// How far over the eye a roof keeps what is falling off, or nought where nothing falling
         /// is kept off — `Shaders::VisibilityConstants::mShelterHeight`, which is the game's

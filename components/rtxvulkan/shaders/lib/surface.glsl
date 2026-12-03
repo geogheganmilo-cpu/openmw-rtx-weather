@@ -603,14 +603,91 @@ const float WET_F0 = 0.02;
 const float WET_FLOOR_ROUGHNESS = 0.25;
 const float WET_WALL_ROUGHNESS = 0.5;
 
-/// How much a light of its own must glow before rain stops darkening it: a lamp's card or a lit window that the
-/// rain darkened would dim its own light.
+/// How much a light of its own must glow before the weather stops changing it: a lamp's card or a lit window
+/// that rain darkened or snow whitened would lose its own light.
 const float WET_GLOW_FLOOR = 0.2;
 
-/// Soaks what `resolve` built by how soaked the open ground is (`VisibilityConstants::mWetness`): darker, and
-/// glossy as a film of water is. The tops of things all the way and walls by `WET_WALL_SHARE`; nothing seen from
-/// below, the underside of a bridge or an eave. **One path**: at `mWetness` nought, which is every room, every
-/// factor is one and every mix keeps what it had.
+/// How soaked the ground must be before rain rings on it, from a first ring to all of them: dry dust takes a drop
+/// in, and only a film of water carries its ring.
+const float WET_RINGS_FROM = 0.25;
+const float WET_RINGS_FULL = 0.7;
+
+/// How far the rings tilt the shading normal against the slope they carry, and how much their crests lighten and
+/// their troughs darken the albedo: the film is thin, and a ring on it is seen more by its shading than its tilt.
+const float WET_RING_TILT = 1.0;
+const float WET_RING_SHADE = 0.3;
+
+/// Fresh snow's albedo, and its roughness: a little under white, and matte.
+const vec3 SNOW_ALBEDO = vec3(0.82, 0.84, 0.88);
+const float SNOW_ROUGHNESS = 0.85;
+
+/// How far the snow's cover wanders over the ground, in world units, and how much: a cover partway there lies in
+/// patches and drifts, never as an even grey.
+const float SNOW_PATCH = 96.0;
+const float SNOW_PATCHINESS = 0.35;
+
+/// A smooth value in [0, 1] over the world's XY, a cell `cell` wide: the corners' hashes, keyed on the cell
+/// alone so it stands still from one frame to the next, blended smoothly between them.
+float groundNoise(vec2 at, float cell)
+{
+    const vec2 scaled = at / cell;
+    const ivec2 base = ivec2(floor(scaled));
+    const vec2 f = scaled - vec2(base);
+    const vec2 w = f * f * (3.0 - 2.0 * f);
+    uint a = steppedKey(pixelKey(uvec2(base)));
+    uint b = steppedKey(pixelKey(uvec2(base + ivec2(1, 0))));
+    uint c = steppedKey(pixelKey(uvec2(base + ivec2(0, 1))));
+    uint d = steppedKey(pixelKey(uvec2(base + ivec2(1, 1))));
+    return mix(mix(randomNext(a), randomNext(b), w.x), mix(randomNext(c), randomNext(d), w.x), w.y);
+}
+
+/// The rain's rings on soaked ground, as their slope in `.xy` and their height in `.z` in units of a fresh ring's
+/// amplitude: the sea's lattice of impacts (`rainSlope`), one a cell at a hashed place on its own phase, each
+/// ring spreading at `RAIN_RING_SPEED` and dying at `RAIN_RING_LIFE`. What the cone cannot resolve of a ring
+/// fades out rather than turning to noise.
+vec3 groundRings(vec2 at, float footprint)
+{
+    const float detail = 1.0 - smoothstep(0.25 * RAIN_RING_LENGTH, 0.75 * RAIN_RING_LENGTH, footprint);
+    const float wavenumber = TAU / RAIN_RING_LENGTH;
+
+    vec3 ring = vec3(0.0);
+    const ivec2 base = ivec2(floor(at / RAIN_RING_CELL));
+    for (int y = -1; y <= 1; ++y)
+        for (int x = -1; x <= 1; ++x)
+        {
+            const ivec2 cell = base + ivec2(x, y);
+
+            // Keyed on the cell alone, so an impact stays where it fell from one frame to the next, and apart
+            // from the sea's own impacts by a turn of the key.
+            uint state = steppedKey(pixelKey(uvec2(cell)) ^ 0x9e3779b9u);
+            const vec2 jitter = vec2(randomNext(state), randomNext(state));
+            const float offset = randomNext(state);
+            const vec2 fell = (vec2(cell) + jitter) * RAIN_RING_CELL;
+
+            const float age = fract(turnsAt(1.0 / RAIN_RING_LIFE, frame.mWaterTime) + offset) * RAIN_RING_LIFE;
+            const vec2 away = at - fell;
+            const float distance = length(away);
+            const float front = RAIN_RING_SPEED * age;
+
+            // Nothing outside the front and nothing at the very start, as a factor rather than a jump.
+            const float reached = step(distance, front) * step(1.0e-3, front);
+            const float faded = (1.0 - age / RAIN_RING_LIFE) * front / max(distance, max(0.15 * front, 1.0e-3));
+            const float steepness = RAIN_RING_STEEPNESS * min(faded, 1.0) * reached * detail;
+
+            const float phase = wavenumber * (distance - front);
+            ring.xy += away / max(distance, 1.0e-4) * (steepness * cos(phase));
+            ring.z += steepness / RAIN_RING_STEEPNESS * sin(phase);
+        }
+
+    return ring;
+}
+
+/// Weathers what `resolve` built by what lies on the open ground (`VisibilityConstants::mWetness`, `mSnow`,
+/// `mRainFalling`): soaked, it darkens and turns glossy as a film of water is, and while rain falls the drops
+/// ring on it; under snow its tops whiten in drifting patches. The tops of things all the way and walls by
+/// `WET_WALL_SHARE`; nothing seen from below, the underside of a bridge or an eave. **One path**: with nothing
+/// on the ground, which is every room, every factor is one and every mix keeps what it had; the rings' loop runs
+/// only while rain falls, which the whole frame agrees on.
 ///
 /// Up is the world's +Z, and the plane and not the shading normal says which way a surface faces, so a normal
 /// map's relief does not dry the side of each bump.
@@ -621,15 +698,38 @@ void wetted(inout Surface surface)
     const float notBelow = clamp((up + 0.5) / 0.5, 0.0, 1.0);
     const vec3 glow = surface.mEmissiveColour;
     const float dull = 1.0 - step(WET_GLOW_FLOOR, max(max(glow.r, glow.g), glow.b));
-    const float wet = frame.mWetness * max(tops, WET_WALL_SHARE * notBelow) * dull;
+
+    // Snow first: it lies on the tops alone, in patches where it is still settling, and what it covers is not
+    // what the rain wets.
+    const float drift = groundNoise(surface.mPosition.xy, SNOW_PATCH);
+    const float lying = smoothstep(drift * SNOW_PATCHINESS, drift * SNOW_PATCHINESS + 0.35, frame.mSnow);
+    const float snow = lying * smoothstep(0.55, 0.85, up) * dull;
+
+    const float wet = frame.mWetness * max(tops, WET_WALL_SHARE * notBelow) * dull * (1.0 - snow);
 
     const float darkened = mix(1.0, WET_DARKENING, wet);
     surface.mAlbedo *= darkened;
     surface.mAmbientAlbedo *= darkened;
-
     surface.mSpecular = max(surface.mSpecular, vec3(WET_F0 * wet));
     const float film = mix(WET_WALL_ROUGHNESS, WET_FLOOR_ROUGHNESS, tops);
     surface.mRoughness = mix(surface.mRoughness, min(surface.mRoughness, film), wet);
+
+    // The drops ringing on the film, on the tops of things alone.
+    if (frame.mRainFalling > 0.0)
+    {
+        const float carries = smoothstep(WET_RINGS_FROM, WET_RINGS_FULL, frame.mWetness);
+        const float ringing = frame.mRainFalling * carries * tops * dull * (1.0 - snow);
+        const vec3 ring = groundRings(surface.mPosition.xy, surface.mFootprint);
+        surface.mNormal = normalize(surface.mNormal - vec3(ring.xy * (WET_RING_TILT * ringing), 0.0));
+        const float shade = 1.0 + WET_RING_SHADE * clamp(ring.z, -1.0, 1.0) * ringing;
+        surface.mAlbedo *= shade;
+        surface.mAmbientAlbedo *= shade;
+    }
+
+    surface.mAlbedo = mix(surface.mAlbedo, SNOW_ALBEDO, snow);
+    surface.mAmbientAlbedo = mix(surface.mAmbientAlbedo, SNOW_ALBEDO, snow);
+    surface.mRoughness = mix(surface.mRoughness, SNOW_ROUGHNESS, snow);
+    surface.mSpecular = mix(surface.mSpecular, vec3(WET_F0), snow);
 }
 
 Surface resolve(Hit hit, vec3 origin, vec3 direction, bool detailed, uint normalMap)

@@ -53,13 +53,26 @@ namespace Settings
         SettingValue<std::int32_t> mBounceRays{ mIndex, "RTX", "bounce rays",
             makeClampSanitizerInt(1, sMaxBounceRays) };
 
-        /// Whether rain soaks what it falls on: `Rtx::Wetness` on the host and `wetted` in the trace.
+        /// Whether rain soaks what it falls on: `Rtx::GroundWeather` on the host and `wetted` in the trace.
         SettingValue<bool> mWetWeather{ mIndex, "RTX", "wet weather" };
 
-        /// In-game hours of steady rain that soak the open ground through (`Rtx::WetnessPace::mSoakHours`).
+        /// In-game hours of steady rain that soak the open ground through (`Rtx::GroundPace::mSoakHours`).
         SettingValue<float> mWetSoakHours{ mIndex, "RTX", "wet soak hours", makeClampSanitizerFloat(0.1f, 24.0f) };
 
-        /// In-game hours without rain that dry it out again (`Rtx::WetnessPace::mDryHours`).
+        /// In-game hours without rain that dry it out again (`Rtx::GroundPace::mDryHours`).
         SettingValue<float> mWetDryHours{ mIndex, "RTX", "wet dry hours", makeClampSanitizerFloat(0.1f, 48.0f) };
+
+        /// Whether snow settles on the tops of things and melts afterwards (`Rtx::GroundWeather`, `wetted`).
+        SettingValue<bool> mSnowCover{ mIndex, "RTX", "snow cover" };
+
+        /// In-game hours of steady snow that cover the tops of things (`Rtx::GroundPace::mSnowHours`).
+        SettingValue<float> mSnowCoverHours{ mIndex, "RTX", "snow cover hours", makeClampSanitizerFloat(0.1f, 24.0f) };
+
+        /// In-game hours without snow that melt it (`Rtx::GroundPace::mMeltHours`).
+        SettingValue<float> mSnowMeltHours{ mIndex, "RTX", "snow melt hours", makeClampSanitizerFloat(0.1f, 72.0f) };
+
+        /// How much fog the air banks up under rain and fog, off drying ground and at dawn, on top of what each
+        /// weather records: nought for none, one as shipped, two for twice.
+        SettingValue<float> mFogBuildUp{ mIndex, "RTX", "fog build up", makeClampSanitizerFloat(0.0f, 2.0f) };
     };
 }

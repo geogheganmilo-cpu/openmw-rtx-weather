@@ -105,8 +105,9 @@ Takes effect at once.
 | boolean | true |
 
 Whether rain soaks what it falls on. Outdoor surfaces darken and turn glossy as rain falls, the tops of things most and
-walls about a third as much, and dry out again once it stops. Rain and thunderstorms soak; snow, ash and blight do not.
-How soaked the ground is moves with the game's clock, so waiting through a storm soaks it too.
+walls about a third as much, and dry out again once it stops; once the ground is soaked the drops ring on the tops of
+things while the rain lasts. Rain and thunderstorms soak; snow, ash and blight do not. How soaked the ground is moves
+with the game's clock, so waiting through a storm soaks it too.
 
 Takes effect at once.
 
@@ -128,6 +129,50 @@ Takes effect at once.
 | float | 0.1 to 48 | 4.0 |
 
 In-game hours without rain that dry the ground out again.
+
+Takes effect at once.
+
+### snow cover
+
+| Type | Default |
+|---|---|
+| boolean | true |
+
+Whether snow settles on the tops of things while it snows, in patches and drifts until it covers them, and melts once it
+stops, three times as fast in rain. Snow and blizzards settle it.
+
+Takes effect at once.
+
+### snow cover hours
+
+| Type | Range | Default |
+|---|---|---|
+| float | 0.1 to 24 | 2.0 |
+
+In-game hours of steady snow that cover the tops of things. A blizzard covers them at this pace and snow a little
+slower.
+
+Takes effect at once.
+
+### snow melt hours
+
+| Type | Range | Default |
+|---|---|---|
+| float | 0.1 to 72 | 6.0 |
+
+In-game hours without snow that melt it.
+
+Takes effect at once.
+
+### fog build up
+
+| Type | Range | Default |
+|---|---|---|
+| float | 0 to 2 | 1.0 |
+
+How much fog the air banks up on top of what each weather records, lower and thicker toward the ground: under rain and
+in the weather named foggy, off ground drying after rain, and at dawn, most of all over wet ground. It gathers and
+clears over about three quarters of an hour. 0 is none, 1 as shipped, 2 twice as much.
 
 Takes effect at once.
 

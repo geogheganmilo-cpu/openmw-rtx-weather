@@ -360,6 +360,14 @@ namespace Rtx::Shaders
         /// How much standing water a soaked ground holds, from nought to two: read by nothing yet, and nought.
         float mPuddles;
 
+        /// How much snow lies on the tops of things, from nought to one: the host's `Rtx::GroundWeather`, nought
+        /// in a room and where `snow cover` is off.
+        float mSnow;
+
+        /// How hard rain is falling on the open ground now, from nought to one (`Rtx::WeatherFall::mRain`): what
+        /// rings on soaked ground (`groundRings`), apart from `mRainOnWater`, which the ini can turn off for water.
+        float mRainFalling;
+
         /// How many columns and rows of froxels stand in front of the camera. **The froxel grid, said
         /// once**: `puffLight`, `fogVolumeAlong` and `fogVolumeWas` read it, and `textureSize` is a
         /// driver query for a pair of integers `FogVolume` holds on the host for the whole frame.
@@ -470,11 +478,11 @@ namespace Rtx::Shaders
 
     // Pinned for the reason `scene.h` gives: the side that writes these bytes and the side that reads
     // them are different compilers.
-    static_assert(offsetof(VisibilityConstants, mTables) == 1488, "GpuTables must land eight-aligned and last");
+    static_assert(offsetof(VisibilityConstants, mTables) == 1496, "GpuTables must land eight-aligned and last");
     static_assert(offsetof(VisibilityConstants, mTables)
             == offsetof(VisibilityConstants, mPreviousJitter) + sizeof(VisibilityConstants::mPreviousJitter),
         "no implicit pad before GpuTables: name one, so a copy carries it and a comparison reads it");
-    static_assert(sizeof(VisibilityConstants) == 1728, "VisibilityConstants must be scalar-packed on every side");
+    static_assert(sizeof(VisibilityConstants) == 1736, "VisibilityConstants must be scalar-packed on every side");
     static_assert(sizeof(PuffConstants) == 152, "PuffConstants must be scalar-packed on every side");
 #endif
 

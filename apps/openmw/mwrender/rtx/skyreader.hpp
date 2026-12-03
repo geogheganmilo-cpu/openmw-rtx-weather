@@ -72,8 +72,9 @@ namespace MWRender
             mClock.step(seconds, timeScale, cloudSpeed, mTimescaleClouds);
         }
 
-        /// Moves how soaked the ground is on to the game's clock: every unpaused frame, sky or none, because the
-        /// rain goes on falling while the eye is in a room.
+        /// Moves how soaked the ground is, how much snow lies on it and how much fog the air has banked up on to
+        /// the game's clock: every unpaused frame, sky or none, because the weather goes on while the eye is in
+        /// a room.
         void soak(const WorldState& world);
 
         /// Stands the sky's clock where `air` says. The fog's carry is the renderer's
@@ -115,8 +116,9 @@ namespace MWRender
         /// The deck and the fog's seconds, this renderer's own: the dome keeps its own.
         Sky::SkyClock mClock;
 
-        /// How soaked the open ground is, stepped by `soak`.
-        Rtx::Wetness mWetness;
+        /// How soaked the open ground is, how much snow lies on it and how much fog has banked up, stepped by
+        /// `soak`.
+        Rtx::GroundWeather mGround;
 
         /// `Weather_Timescale_Clouds`, read where a world is attached: the content's word on how
         /// its decks are paced (`Sky::cloudScrollStep`).

@@ -132,6 +132,18 @@ In-game hours without rain that dry the ground out again.
 
 Takes effect at once.
 
+### puddles
+
+| Type | Range | Default |
+|---|---|---|
+| float | 0 to 2 | 1.0 |
+
+How much standing water soaked ground holds, in patches over flat, open ground, once it is about half soaked: dark,
+smooth water that reflects as the sea does and rings with the rain while it falls. 0 is none, 1 as shipped, 2 twice
+the cover. Needs `wet weather`.
+
+Takes effect at once.
+
 ### snow cover
 
 | Type | Default |

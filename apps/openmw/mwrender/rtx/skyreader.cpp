@@ -271,6 +271,7 @@ namespace MWRender
             .mWetness = Settings::rtx().mWetWeather.get() ? mGround.getWetness() : 0.0f,
             .mSnow = Settings::rtx().mSnowCover.get() ? mGround.getSnow() : 0.0f,
             .mRainFalling = Settings::rtx().mWetWeather.get() ? fallOf(world).mRain : 0.0f,
+            .mPuddles = Settings::rtx().mWetWeather.get() ? Settings::rtx().mPuddles.get() : 0.0f,
 
             // The top of the box the rasterizer's `PrecipitationOccluder::update` draws its depth
             // map from: the precipitation's own range and a cell over it, above the eye. Nought

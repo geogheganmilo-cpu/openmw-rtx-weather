@@ -357,7 +357,8 @@ namespace Rtx::Shaders
         /// where `wet weather` is off. `wetted` darkens and glosses what it resolves by it.
         float mWetness;
 
-        /// How much standing water a soaked ground holds, from nought to two: read by nothing yet, and nought.
+        /// How much standing water a soaked ground holds, from nought to two: `puddles`, nought in a room and where
+        /// `wet weather` is off. `wetted` stands water in the low patches of flat, open tops by it and `mWetness`.
         float mPuddles;
 
         /// How much snow lies on the tops of things, from nought to one: the host's `Rtx::GroundWeather`, nought

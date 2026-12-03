@@ -62,6 +62,10 @@ namespace Settings
         /// In-game hours without rain that dry it out again (`Rtx::GroundPace::mDryHours`).
         SettingValue<float> mWetDryHours{ mIndex, "RTX", "wet dry hours", makeClampSanitizerFloat(0.1f, 48.0f) };
 
+        /// How much standing water a soaked ground holds in its low patches: nought for none, one as shipped, two
+        /// for twice the cover.
+        SettingValue<float> mPuddles{ mIndex, "RTX", "puddles", makeClampSanitizerFloat(0.0f, 2.0f) };
+
         /// Whether snow settles on the tops of things and melts afterwards (`Rtx::GroundWeather`, `wetted`).
         SettingValue<bool> mSnowCover{ mIndex, "RTX", "snow cover" };
 

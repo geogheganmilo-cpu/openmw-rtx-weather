@@ -617,6 +617,24 @@ const float WET_RINGS_FULL = 0.7;
 const float WET_RING_TILT = 1.0;
 const float WET_RING_SHADE = 0.3;
 
+/// Standing water's look: what it keeps of the ground under it, and its roughness, a calm water's.
+const float PUDDLE_DARKENING = 0.35;
+const float PUDDLE_ROUGHNESS = 0.03;
+
+/// How wide the ground's low patches are, in world units, the broad one and the detail on its edge, and how flat a
+/// top must be to hold water.
+const float PUDDLE_PATCH = 260.0;
+const float PUDDLE_DETAIL = 70.0;
+const float PUDDLE_FLAT_FROM = 0.97;
+const float PUDDLE_FLAT_FULL = 0.995;
+
+/// How soaked the ground must be before water stands on it, from the first puddle to the full cover.
+const float PUDDLE_FROM = 0.45;
+const float PUDDLE_FULL = 1.0;
+
+/// How much harder the rings tilt standing water than a film: deep enough to carry them whole.
+const float PUDDLE_RING_TILT = 2.0;
+
 /// Fresh snow's albedo, and its roughness: a little under white, and matte.
 const vec3 SNOW_ALBEDO = vec3(0.82, 0.84, 0.88);
 const float SNOW_ROUGHNESS = 0.85;
@@ -714,13 +732,29 @@ void wetted(inout Surface surface)
     const float film = mix(WET_WALL_ROUGHNESS, WET_FLOOR_ROUGHNESS, tops);
     surface.mRoughness = mix(surface.mRoughness, min(surface.mRoughness, film), wet);
 
-    // The drops ringing on the film, on the tops of things alone.
+    // Standing water in the low patches of flat, open tops, grown by how soaked the ground is and `puddles`: dark,
+    // smooth, and flat whatever relief the surface's own map painted.
+    const float lowness = groundNoise(surface.mPosition.xy, PUDDLE_PATCH) * 0.7
+        + groundNoise(surface.mPosition.xy + vec2(37.0, 91.0), PUDDLE_DETAIL) * 0.3;
+    const float standing = frame.mPuddles * smoothstep(PUDDLE_FROM, PUDDLE_FULL, frame.mWetness);
+    const float level = 1.0 - 0.35 * standing;
+    const float even = smoothstep(PUDDLE_FLAT_FROM, PUDDLE_FLAT_FULL, up);
+    const float puddle = smoothstep(level, level + 0.06, lowness) * step(1.0e-4, standing) * even * dull * (1.0 - snow);
+    const float pooled = mix(1.0, PUDDLE_DARKENING, puddle);
+    surface.mAlbedo *= pooled;
+    surface.mAmbientAlbedo *= pooled;
+    surface.mSpecular = max(surface.mSpecular, vec3(WET_F0 * puddle));
+    surface.mRoughness = mix(surface.mRoughness, PUDDLE_ROUGHNESS, puddle);
+    surface.mNormal = normalize(mix(surface.mNormal, surface.mSmooth, puddle));
+
+    // The drops ringing on the film and harder on standing water, on the tops of things alone.
     if (frame.mRainFalling > 0.0)
     {
         const float carries = smoothstep(WET_RINGS_FROM, WET_RINGS_FULL, frame.mWetness);
         const float ringing = frame.mRainFalling * carries * tops * dull * (1.0 - snow);
         const vec3 ring = groundRings(surface.mPosition.xy, surface.mFootprint);
-        surface.mNormal = normalize(surface.mNormal - vec3(ring.xy * (WET_RING_TILT * ringing), 0.0));
+        const float tilt = mix(WET_RING_TILT, PUDDLE_RING_TILT, puddle);
+        surface.mNormal = normalize(surface.mNormal - vec3(ring.xy * (tilt * ringing), 0.0));
         const float shade = 1.0 + WET_RING_SHADE * clamp(ring.z, -1.0, 1.0) * ringing;
         surface.mAlbedo *= shade;
         surface.mAmbientAlbedo *= shade;

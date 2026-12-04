@@ -37,31 +37,60 @@ float roofAt(vec2 at)
     return inside ? height : ROOF_NONE;
 }
 
-/// How far the world's XY `at` lies under the ground round it, in world units, from the basin map
-/// (`basinmap.rgen`): nought on the flat and on a steady slope, more in a dip the water runs down into. Read between
-/// the four nearest squares so a puddle's edge is not the map's grid; nought past the map and with no map.
-float basinAt(vec2 at)
+/// The height of the four squares' samples nearest the world's XY `at`, and how far `at` stands between them: the
+/// pair of reads `openAt` and `groundAround` interpolate, plane `plane` of the map. A square past the map's edge reads
+/// `ROOF_NONE`.
+struct RoofCorners
 {
-    if (frame.mTables.mRoofHeights == uint64_t(0))
-        return 0.0;
+    vec4 mHeights;
+    vec2 mBetween;
+};
 
+RoofCorners roofCornersAt(vec2 at, int plane)
+{
     const vec2 local = (at - roofCorner()) / ROOF_TEXEL - 0.5;
     const ivec2 base = ivec2(floor(local));
-    const vec2 f = local - vec2(base);
     const int side = int(ROOF_TEXELS);
     const int last = side - 1;
-    const int plane = side * side;
-    const bool inside = all(greaterThanEqual(base, ivec2(0))) && all(lessThan(base, ivec2(last)));
-    const ivec2 low = clamp(base, ivec2(0), ivec2(last));
-    const ivec2 high = clamp(base + ivec2(1), ivec2(0), ivec2(last));
-
     RoofHeights map = RoofHeights(frame.mTables.mRoofHeights);
-    const float a = map.at[plane + low.y * side + low.x];
-    const float b = map.at[plane + low.y * side + high.x];
-    const float c = map.at[plane + high.y * side + low.x];
-    const float d = map.at[plane + high.y * side + high.x];
-    const float depth = mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-    return inside ? depth : 0.0;
+
+    vec4 heights;
+    for (int corner = 0; corner < 4; ++corner)
+    {
+        const ivec2 square = base + ivec2(corner & 1, corner >> 1);
+        const bool inside = all(greaterThanEqual(square, ivec2(0))) && all(lessThanEqual(square, ivec2(last)));
+        const ivec2 held = clamp(square, ivec2(0), ivec2(last));
+        const float height = map.at[plane * side * side + held.y * side + held.x];
+        heights[corner] = inside ? height : ROOF_NONE;
+    }
+    return RoofCorners(heights, local - vec2(base));
+}
+
+/// How open to the sky a point at the world's XY `at` and height `height` is, from nought under cover to one in the
+/// open: each of the four nearest squares answers whether its roof stands over `height`, and the answers are
+/// blended between them, so cover's edge is a ramp a square wide and not the map's grid. One with no map.
+float openAt(vec2 at, float height)
+{
+    if (frame.mTables.mRoofHeights == uint64_t(0))
+        return 1.0;
+
+    const RoofCorners corners = roofCornersAt(at, 0);
+    const vec4 open = vec4(lessThanEqual(corners.mHeights, vec4(height)));
+    return mix(mix(open.x, open.y, corners.mBetween.x), mix(open.z, open.w, corners.mBetween.x), corners.mBetween.y);
+}
+
+/// The height the ground round the world's XY `at` stands at, from the map's second half (`basinmap.rgen`): what water
+/// on a surface at its own height would run down to or up against. A surface under it lies in a dip, whether out in
+/// the open or under a wagon, and one over it on a slope, a roof or a deck. Read between the four nearest squares;
+/// `ROOF_NONE` past the map and with no map.
+float groundAround(vec2 at)
+{
+    if (frame.mTables.mRoofHeights == uint64_t(0))
+        return ROOF_NONE;
+
+    const RoofCorners corners = roofCornersAt(at, 1);
+    const vec4 h = corners.mHeights;
+    return mix(mix(h.x, h.y, corners.mBetween.x), mix(h.z, h.w, corners.mBetween.x), corners.mBetween.y);
 }
 
 #endif

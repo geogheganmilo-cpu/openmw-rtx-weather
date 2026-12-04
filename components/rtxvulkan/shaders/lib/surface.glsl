@@ -781,8 +781,9 @@ vec4 runoffOn(vec3 at, vec3 plane, float footprint)
 /// ring on it; under snow its tops whiten in drifting patches. The tops of things all the way and walls by
 /// `WET_WALL_SHARE`; nothing seen from below, the underside of a bridge or an eave. **One path**: with nothing
 /// on the ground, which is every room, the whole frame returns at once; the rings' and the runs' work runs only
-/// while rain falls, which the whole frame agrees on. Under cover by the roof map (`roofAt`) nothing is weathered,
-/// and the open ground at the foot of an edge well over it is the drip line.
+/// while rain falls, which the whole frame agrees on. Under cover by the roof map (`openAt`) the ground still soaks
+/// and holds standing water, which runs in under a wagon or an awning, but no drop rings on it, nothing runs down it
+/// and no snow lies on it; the open ground at the foot of an edge well over it is the drip line.
 ///
 /// Up is the world's +Z, and the plane and not the shading normal says which way a surface faces, so a normal
 /// map's relief does not dry the side of each bump.
@@ -811,12 +812,11 @@ void wetted(inout Surface surface, bool actor)
     const float ringable = smoothstep(frame.mRingsNone, frame.mRingsFull, up);
 
     // Under cover: something stands over it on the roof map, looked for a square out along the way the surface faces,
-    // so a wall under an eave is covered and a wall out in the open is not. A select, which a square the frame wrote
-    // nothing to answers open.
+    // so a wall under an eave is covered and a wall out in the open is not; blended over a square at cover's edge.
     const float slope = sqrt(max(1.0 - up * up, 0.0)) / max(up, 0.25);
     const float bias = ROOF_BIAS + 0.75 * ROOF_TEXEL * min(slope, 4.0);
     const vec2 lookOut = surface.mPosition.xy + surface.mGeometric.xy * ROOF_TEXEL;
-    const float open = surface.mPosition.z + bias < roofAt(lookOut) ? 0.0 : 1.0;
+    const float open = openAt(lookOut, surface.mPosition.z + bias);
 
     // On the drip line: open, with an edge well over it a square away on any side, which what runs off it drops from.
     const vec2 here = surface.mPosition.xy;
@@ -825,7 +825,7 @@ void wetted(inout Surface surface, bool actor)
     overhung = max(overhung, roofAt(here - vec2(ROOF_TEXEL, 0.0)) > clearance ? 1.0 : 0.0);
     overhung = max(overhung, roofAt(here + vec2(0.0, ROOF_TEXEL)) > clearance ? 1.0 : 0.0);
     overhung = max(overhung, roofAt(here - vec2(0.0, ROOF_TEXEL)) > clearance ? 1.0 : 0.0);
-    const float dripping = open * overhung * step(1.0e-4, frame.mDrips) * grounded;
+    const float dripping = step(0.5, open) * overhung * step(1.0e-4, frame.mDrips) * grounded;
 
     // Snow first: it lies on the tops alone, in patches where it is still settling, and what it covers is not
     // what the rain wets.
@@ -833,7 +833,7 @@ void wetted(inout Surface surface, bool actor)
     const float lying = smoothstep(drift * SNOW_PATCHINESS, drift * SNOW_PATCHINESS + 0.35, frame.mSnow);
     const float snow = lying * smoothstep(0.55, 0.85, up) * dull * open * grounded;
 
-    const float wet = frame.mWetness * exposed * dull * (1.0 - snow) * open;
+    const float wet = frame.mWetness * exposed * dull * (1.0 - snow);
 
     const float darkened = mix(1.0, WET_DARKENING, wet);
     surface.mAlbedo *= darkened;
@@ -842,18 +842,19 @@ void wetted(inout Surface surface, bool actor)
     const float film = mix(WET_WALL_ROUGHNESS, WET_FLOOR_ROUGHNESS, tops);
     surface.mRoughness = mix(surface.mRoughness, min(surface.mRoughness, film), wet);
 
-    // Standing water where the ground dips, as water runs downhill and stands: the basin map says how far a place
-    // lies under the ground round it, nought on the flat and on a hillside, and the wetter the ground and the more
-    // `puddles`, the shallower a dip that fills. Dark, smooth, and flat whatever relief the surface's own map
+    // Standing water where the ground dips, as water runs downhill and stands, in the open and under cover alike: how
+    // far the surface lies under the ground round it (`groundAround`), nought on the flat, under nought on a hillside,
+    // a roof or a deck, and the wetter the ground and the more `puddles`, the shallower a dip that fills. Dark, smooth, and flat whatever relief the surface's own map
     // painted. The noise frays the edge, and lets a soaked yard hold a few shallow puddles at a high `puddles`.
     const float lowness = groundNoise(surface.mPosition.xy, PUDDLE_PATCH) * 0.7
         + groundNoise(surface.mPosition.xy + vec2(37.0, 91.0), PUDDLE_DETAIL) * 0.3;
     const float standing = frame.mPuddles * smoothstep(PUDDLE_FROM, PUDDLE_FULL, frame.mWetness);
-    const float depth = basinAt(surface.mPosition.xy) + (lowness - 0.5) * PUDDLE_FRAY;
+    const float depth
+        = max(groundAround(surface.mPosition.xy) - surface.mPosition.z, -1.0e4) + (lowness - 0.5) * PUDDLE_FRAY;
     const float fills = PUDDLE_DEPTH / max(standing, 1.0e-3);
     const float even = smoothstep(PUDDLE_FLAT_FROM, PUDDLE_FLAT_FULL, up);
     const float puddle = smoothstep(fills, fills + PUDDLE_EDGE, depth) * step(1.0e-4, standing) * even * dull
-        * (1.0 - snow) * open * grounded;
+        * (1.0 - snow) * grounded;
     const float pooled = mix(1.0, PUDDLE_DARKENING, puddle);
     surface.mAlbedo *= pooled;
     surface.mAmbientAlbedo *= pooled;

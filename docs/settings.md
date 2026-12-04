@@ -144,6 +144,44 @@ the cover. Needs `wet weather`.
 
 Takes effect at once.
 
+### rain ring max slope
+
+| Type | Range | Default |
+|---|---|---|
+| float | 0 to 60 | 20.0 |
+
+The steepest slope, in degrees, that rain still makes rings on, fading out over five degrees either side of it.
+Anything steeper, such as a railing, a roof or the inside of a boat, has rain running down it in thin runs instead.
+Needs `wet weather`.
+
+Takes effect at once.
+
+### rain runoff
+
+| Type | Range | Default |
+|---|---|---|
+| float | 0 to 2 | 1.0 |
+
+How strongly rain runs down what is too steep to ring on: thin runs straight down the slope, each with a bead of water
+sliding down it. 0 is none, 1 as shipped, 2 twice. Needs `wet weather`.
+
+Takes effect at once.
+
+### rain drips
+
+| Type | Range | Default |
+|---|---|---|
+| float | 0 to 2 | 1.0 |
+
+How hard rain splashes along the drip line: the open ground just outside an eave, a ledge, a bridge or a tree, more
+than a metre over it, where what runs off lands. Buildings, bridges and other scenery drip; people, creatures and
+items do not. 0 is no drip line, 1 as shipped, 2 twice. Needs `wet weather`.
+
+Whatever stands under such cover stays dry: no wetness, rings, runoff, puddles or snow there, as far out as about
+four thousand units from the camera.
+
+Takes effect at once.
+
 ### snow cover
 
 | Type | Default |

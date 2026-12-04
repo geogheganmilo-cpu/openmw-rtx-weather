@@ -1,0 +1,40 @@
+#version 460
+
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_shader_image_load_formatted : require
+#extension GL_EXT_ray_tracing : require
+
+// The roofs around the eye: one ray straight down a square of the map, from `ROOF_REACH` over the eye, and the
+// height of the first static it meets, which `wetted` holds a surface's own height against. What stands under
+// something keeps the weather off it as the falling sprites are kept off (`spriteshelter.rgen`), by the same mask,
+// so an actor, a creature or a crate shelters nothing and drips nothing; a building, a bridge, an awning or a tree
+// does.
+//
+// A map and not a ray from each surface, because a pixel's surface is resolved again in several stages and its
+// reflections and bounces too, and each would ask its own ray. A launch and not a dispatch, for the reason
+// `RtxSourceTreeTest` gives. Written only in a frame with weather on the ground; every other frame reads nothing of
+// it.
+
+#include "look.h"
+#include "scene.h"
+
+#include "lib/bindings.glsl"
+#include "lib/roofs.glsl"
+#include "lib/traversal.glsl"
+
+const vec3 DOWN = vec3(0.0, 0.0, -1.0);
+
+void main()
+{
+    const uvec2 square = gl_LaunchIDEXT.xy;
+    const vec2 at = roofCorner() + (vec2(square) + 0.5) * ROOF_TEXEL;
+    const float top = frame.mOrigin.z + ROOF_REACH;
+
+    // The nearest surface down and not the first the traversal finds, which may be any of them: the topmost is the
+    // roof.
+    const SceneAnswer met = queryScene(SceneQuery(WorldRay(vec3(at, top), DOWN), 0.0, 2.0 * ROOF_REACH,
+        gl_RayFlagsNoneEXT, shelterMask(frame.mRayMask), MEET_AS_SOLID, Cone(0.0, 0.0), false, false, 0u));
+    const float height = met.mCommitted != 0u ? top - met.mDistance : ROOF_NONE;
+
+    RoofHeights(frame.mTables.mRoofHeights).at[square.y * ROOF_TEXELS + square.x] = height;
+}

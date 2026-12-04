@@ -66,6 +66,17 @@ namespace Settings
         /// for twice the cover.
         SettingValue<float> mPuddles{ mIndex, "RTX", "puddles", makeClampSanitizerFloat(0.0f, 2.0f) };
 
+        /// The steepest slope rain still rings on, in degrees; what is steeper sheds it as runoff (`wetted`).
+        SettingValue<float> mRainRingMaxSlope{ mIndex, "RTX", "rain ring max slope",
+            makeClampSanitizerFloat(0.0f, 60.0f) };
+
+        /// How strongly rain runs down what is too steep to ring on: nought for none, one as shipped, two for twice.
+        SettingValue<float> mRainRunoff{ mIndex, "RTX", "rain runoff", makeClampSanitizerFloat(0.0f, 2.0f) };
+
+        /// How hard rain splashes along the drip line under an eave, a ledge or a bridge: nought for no drip line, one
+        /// as shipped, two for twice.
+        SettingValue<float> mRainDrips{ mIndex, "RTX", "rain drips", makeClampSanitizerFloat(0.0f, 2.0f) };
+
         /// Whether snow settles on the tops of things and melts afterwards (`Rtx::GroundWeather`, `wetted`).
         SettingValue<bool> mSnowCover{ mIndex, "RTX", "snow cover" };
 

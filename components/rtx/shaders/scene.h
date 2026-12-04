@@ -898,6 +898,12 @@ namespace Rtx::Shaders
         /// (`ExposurePass::getExposure`), or a picture's one. What a glow is shown by (`shownWhiteAt`). Last, so no
         /// address the frame read before moved.
         uint64 mShownExposure;
+
+        /// The roofs around the eye: `ROOF_TEXELS` by `ROOF_TEXELS` floats, row by row, each the height of the
+        /// topmost static straight over its square (`roofmap.rgen`), which `wetted` holds a surface's height
+        /// against to keep the weather off what stands under cover. The trace's own like the sprites', written
+        /// only in a frame with weather on the ground, and nought in a block that never wrote it.
+        uint64 mRoofHeights;
     };
 
     /// A ground layer whose diffuse is an authored albedo with the perceptual roughness in its alpha
@@ -1263,7 +1269,7 @@ namespace Rtx::Shaders
     static_assert(sizeof(GpuEmitter) == 40, "GpuEmitter must be scalar-packed on every side");
     static_assert(sizeof(GpuEmitterFrame) == 16, "GpuEmitterFrame must be scalar-packed on every side");
     static_assert(sizeof(GpuPresence) == 24, "GpuPresence must be scalar-packed on every side");
-    static_assert(sizeof(GpuTables) == 240, "GpuTables must be scalar-packed on every side");
+    static_assert(sizeof(GpuTables) == 248, "GpuTables must be scalar-packed on every side");
     static_assert(LAMP_LIST_ROWS % 2u == 0u, "a lamp list's rows stand two to a word");
 
 #endif

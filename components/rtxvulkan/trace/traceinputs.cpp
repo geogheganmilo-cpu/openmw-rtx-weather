@@ -67,7 +67,8 @@ namespace Rtx
                 && at(tables.mSpritePresence, Shaders::TABLE_ALIGN_ROWS)
                 && at(tables.mLampLists, Shaders::TABLE_ALIGN_ROWS)
                 && at(tables.mLampListsOut, Shaders::TABLE_ALIGN_ROWS)
-                && at(tables.mShownExposure, Shaders::TABLE_ALIGN_ROWS);
+                && at(tables.mShownExposure, Shaders::TABLE_ALIGN_ROWS)
+                && at(tables.mRoofHeights, Shaders::TABLE_ALIGN_ROWS);
         }
 
         /// Every stage on every binding, because one description of set zero serves the trace's
@@ -226,6 +227,7 @@ namespace Rtx
         described.mTables.mEmitterFrames = sprites.mEmitterFrames;
         described.mTables.mSpriteTileList = sprites.mTileList;
         described.mTables.mSpritePresence = sprites.mPresence;
+        described.mTables.mRoofHeights = sprites.mRoofs;
         described.mPuffsInFrame = sprites.mPuffs ? Shaders::PUFFS_DRAWN : 0u;
         described.mAir = inputs.mAir;
         described.mLobed = inputs.mSubject.mMapped ? 1u : 0u;

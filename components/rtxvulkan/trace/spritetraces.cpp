@@ -3,6 +3,7 @@
 #include <cassert>
 
 #include <components/rtx/renderer/framezone.hpp>
+#include <components/rtx/shaders/look.h>
 #include <components/rtxvulkan/device/gputimer.hpp>
 #include <components/rtxvulkan/device/memory/barriers.hpp>
 #include <components/rtxvulkan/device/memory/image.hpp>
@@ -29,6 +30,19 @@ namespace Rtx
 
         // The shade reads and writes what this zeroed, from a dispatch.
         handOver(commands, Use::sBufferShaderReadWrite, Use::sBufferComputeReadWrite);
+    }
+
+    void recordRoofMap(const VkCommandBuffer commands, const SpriteLaunch& roofs)
+    {
+        // Timed with the sprites' shelter, the question it asks of the ground.
+        const GpuZone timed(roofs.mTimer, commands, FrameZone::Shelter);
+
+        const TracePipeline<NoConstants>& launch = roofs.mKernels.launch(Launch::RoofMap, roofs.mTuple);
+        bind(commands, launch);
+        launch.traceRays(commands, Shaders::ROOF_TEXELS, Shaders::ROOF_TEXELS);
+
+        // Read by the stages, launches and dispatches both.
+        handOver(commands, Use::sBufferShaderReadWrite, Use::sBufferShaderRead);
     }
 
     void recordSpriteEmitters(const VkCommandBuffer commands, const SpriteLaunch& emitters)

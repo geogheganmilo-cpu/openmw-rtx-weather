@@ -981,6 +981,19 @@ namespace Rtx::Shaders
     /// break a reflection where a drop lands, and gone again within the ring's life.
     const float RAIN_RING_STEEPNESS = 0.30f;
 
+    /// The roof map's grid, centred on the eye: `ROOF_TEXELS` squares a side, each `ROOF_TEXEL` units across, so
+    /// it reaches four thousand units out each way, half a cell, about as far as a ring on the ground stays
+    /// resolved. Past it nothing is roofed.
+    const uint ROOF_TEXELS = 512u;
+    const float ROOF_TEXEL = 16.0f;
+
+    /// How far over the eye the roof map looks for a roof, in world units, and how far under it: a bridge or a
+    /// cliff's overhang well over a stair's height is still a roof, and the open ground a valley floor down.
+    const float ROOF_REACH = 3000.0f;
+
+    /// The height a square with nothing over it stands at, far under anything the map can be asked of.
+    const float ROOF_NONE = -1.0e30f;
+
     /// Where a sprite's rim starts, as a share of its radius, for the taper `spriteTaper` puts back
     /// on a disc the mip chain averaged into its own square.
     ///

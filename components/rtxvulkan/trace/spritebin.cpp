@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <optional>
 
+#include <components/rtx/shaders/look.h>
 #include <components/rtx/shaders/scene.h>
 #include <components/rtxvulkan/device/device.hpp>
 #include <components/rtxvulkan/device/gputimer.hpp>
@@ -34,12 +35,14 @@ namespace Rtx
         , mRects(device, BufferKind::DeviceLocal, sTableUsage, "sprite rects")
         , mTileList(device, BufferKind::DeviceLocal, sTileListUsage, "sprite tile list")
         , mPresence(device, BufferKind::DeviceLocal, sTableFilledUsage, "sprite presence")
+        , mRoofs(device, BufferKind::DeviceLocal, sTableUsage, "roof map")
         , mReport(Buffer::readBack(device, sizeof(std::uint32_t), sTableUsage, "sprite report"))
     {
         // Every table exists from here, whether or not anything is binned: a frame carries the
         // address of the sprites and the list, and a scene with no sprites bins none.
         for (GrowableBuffer* table : { &mSprites, &mEmitterFrames, &mOrder, &mRects, &mTileList, &mPresence })
             table->ensure(0);
+        mRoofs.ensure(VkDeviceSize{ Shaders::ROOF_TEXELS } * Shaders::ROOF_TEXELS * sizeof(float));
         mReport.writable<std::uint32_t>(0, 1).front() = 0;
     }
 

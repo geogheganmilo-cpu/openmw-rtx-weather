@@ -335,11 +335,12 @@ namespace Rtx
                 DriverCeilings{ VK_DRIVER_ID_MESA_RADV, { 0, 128, 2048 }, sRadv },
                 DriverCeilings{ VK_DRIVER_ID_NVIDIA_PROPRIETARY, { 0, 128, 0 }, sNvidia },
             };
-            constexpr std::array<std::pair<std::string_view, std::uint64_t>, 4> sStacks{ {
+            constexpr std::array<std::pair<std::string_view, std::uint64_t>, 5> sStacks{ {
                 { "fog scatter", 320 },
                 { "fog depth", 320 },
                 { "sprite composite", 672 },
                 { "sprite shelter", 320 },
+                { "roof map", 320 },
             } };
 
             const VkDriverId driver = getDevice().getPhysicalDevice().getProperties().mVulkan12.driverID;

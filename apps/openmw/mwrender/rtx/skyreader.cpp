@@ -8,6 +8,7 @@
 #include <limits>
 #include <optional>
 
+#include <osg/Math>
 #include <osg/Vec3f>
 #include <osg/Vec4f>
 
@@ -35,6 +36,12 @@ namespace MWRender
 {
     namespace
     {
+        /// The cosine of `degrees` of slope from the flat.
+        float slopeCosine(const float degrees)
+        {
+            return std::cos(std::clamp(degrees, 0.0f, 89.0f) * static_cast<float>(osg::PI) / 180.0f);
+        }
+
         osg::Vec3f waterScatter()
         {
             // The content's water colour at its weight, and not the air's share `FogManager` mixes in: read
@@ -272,6 +279,12 @@ namespace MWRender
             .mSnow = Settings::rtx().mSnowCover.get() ? mGround.getSnow() : 0.0f,
             .mRainFalling = Settings::rtx().mWetWeather.get() ? fallOf(world).mRain : 0.0f,
             .mPuddles = Settings::rtx().mWetWeather.get() ? Settings::rtx().mPuddles.get() : 0.0f,
+
+            // Rings fade out over five degrees either side of the steepest slope they stand on.
+            .mRingsFull = slopeCosine(Settings::rtx().mRainRingMaxSlope.get() - 5.0f),
+            .mRingsNone = slopeCosine(Settings::rtx().mRainRingMaxSlope.get() + 5.0f),
+            .mRunoff = Settings::rtx().mWetWeather.get() ? Settings::rtx().mRainRunoff.get() : 0.0f,
+            .mDrips = Settings::rtx().mWetWeather.get() ? Settings::rtx().mRainDrips.get() : 0.0f,
 
             // The top of the box the rasterizer's `PrecipitationOccluder::update` draws its depth
             // map from: the precipitation's own range and a cell over it, above the eye. Nought

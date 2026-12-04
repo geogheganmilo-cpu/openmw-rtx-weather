@@ -64,6 +64,10 @@ namespace Rtx
         VkDeviceAddress mTileList = 0;
         VkDeviceAddress mPresence = 0;
 
+        /// The roof map, `Shaders::GpuTables::mRoofHeights`: the trace's own like the sprites', written by
+        /// `recordRoofMap` in a frame with weather on the ground.
+        VkDeviceAddress mRoofs = 0;
+
         /// Whether the bin took anything a puff is drawn as: a sprite, or a placement in the presence table.
         bool mPuffs = false;
 
@@ -116,6 +120,7 @@ namespace Rtx
                 .mEmitterFrames = mEmitterFrames.get().addressFor(),
                 .mTileList = mTileList.get().addressFor(),
                 .mPresence = mPresence.get().addressFor(),
+                .mRoofs = mRoofs.get().addressFor(),
                 .mPuffs = mPuffs,
                 .mLitPuffs = mLitPuffs };
         }
@@ -149,6 +154,9 @@ namespace Rtx
 
         /// One word of presence bits a tile, `Shaders::GpuTables::mSpritePresence`.
         GrowableBuffer mPresence;
+
+        /// `Shaders::ROOF_TEXELS` squared heights, `SpriteTables::mRoofs`. Its size never changes.
+        GrowableBuffer mRoofs;
 
         /// How many entries the last bin here came to, written by the pass and read back before the
         /// next bin. Staging, because it is the one table the host reads.

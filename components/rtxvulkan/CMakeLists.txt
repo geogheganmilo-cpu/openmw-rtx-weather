@@ -137,6 +137,7 @@ set(RTX_SHADERS
     shaders/trace/panes.comp
     shaders/trace/ripplecompose.comp
     shaders/trace/ripplestep.comp
+    shaders/trace/roofmap.rgen
     shaders/trace/spritecomposite.rgen
     shaders/trace/spriteemitters.rgen
     shaders/trace/spriteshelter.rgen

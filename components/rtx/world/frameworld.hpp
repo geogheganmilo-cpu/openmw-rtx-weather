@@ -71,6 +71,13 @@ namespace Rtx
         /// How much standing water a soaked ground holds, from nought to two (`puddles`).
         float mPuddles = 0.0f;
 
+        /// The cosines of the slopes rain stops ringing between (`rain ring max slope`), and how strongly it runs off
+        /// what is steeper and drips off an eave, from nought to two each (`rain runoff`, `rain drips`).
+        float mRingsFull = 1.0f;
+        float mRingsNone = 0.99f;
+        float mRunoff = 0.0f;
+        float mDrips = 0.0f;
+
         /// How far over the eye a roof keeps what is falling off, or nought where nothing falling
         /// is kept off — `Shaders::VisibilityConstants::mShelterHeight`, which is the game's
         /// occluder box and not a number decided here.

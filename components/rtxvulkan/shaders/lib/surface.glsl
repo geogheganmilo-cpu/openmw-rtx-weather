@@ -17,6 +17,7 @@
 #include "ground.glsl"
 #include "material.glsl"
 #include "random.glsl"
+#include "roofs.glsl"
 #include "share.glsl"
 #include "texturing.glsl"
 #include "variants.glsl"
@@ -635,6 +636,33 @@ const float PUDDLE_FULL = 1.0;
 /// How much harder the rings tilt standing water than a film: deep enough to carry them whole.
 const float PUDDLE_RING_TILT = 2.0;
 
+/// How far over a surface something must stand to keep the weather off it, in world units: a little, and more on a
+/// slope, whose height runs across the roof map's square as the map's one height does not.
+const float ROOF_BIAS = 6.0;
+
+/// How far over the open ground beside it an edge must stand before rain drips off it there, in world units: about a
+/// metre, so a kerb, a step or a low rail drips nothing and an eave, a ledge or a bridge's edge does.
+const float DRIP_CLEARANCE = 64.0;
+
+/// How much more often a drop lands on the drip line than in the open, and how much harder its ring tilts the film:
+/// what runs off a whole roof lands along one line.
+const float DRIP_PACE = 2.5;
+const float DRIP_TILT = 1.8;
+
+/// The runs rain makes on what is too steep to ring on: how far apart they stand across the slope, how far apart the
+/// beads sliding down each one are and how long a run goes before it breaks, in world units, and how fast a bead
+/// slides, in units a second, about two thirds of a metre.
+const float RUNOFF_COLUMN = 6.0;
+const float RUNOFF_BEAD = 40.0;
+const float RUNOFF_BAND = 160.0;
+const float RUNOFF_SPEED = 45.0;
+
+/// How far a run tilts the shading normal at its edge, the roughness water running in it comes to, and what it keeps
+/// of the albedo under it.
+const float RUNOFF_TILT = 0.6;
+const float RUNOFF_ROUGHNESS = 0.05;
+const float RUNOFF_DARKENING = 0.85;
+
 /// Fresh snow's albedo, and its roughness: a little under white, and matte.
 const vec3 SNOW_ALBEDO = vec3(0.82, 0.84, 0.88);
 const float SNOW_ROUGHNESS = 0.85;
@@ -663,8 +691,12 @@ float groundNoise(vec2 at, float cell)
 /// amplitude: the sea's lattice of impacts (`rainSlope`), one a cell at a hashed place on its own phase, each
 /// ring spreading at `RAIN_RING_SPEED` and dying at `RAIN_RING_LIFE`. What the cone cannot resolve of a ring
 /// fades out rather than turning to noise.
-vec3 groundRings(vec2 at, float footprint)
+vec3 groundRings(vec2 at, float footprint, float pace)
 {
+    // A drip line's drops land `pace` times as often and each ring lives as much shorter, so it stays as small a
+    // splash as a drop's on the open film. `pace` is one value over a whole drip line and another off it, never
+    // changing in time, so no ring's phase drifts against its neighbour's.
+    const float life = RAIN_RING_LIFE / pace;
     const float detail = 1.0 - smoothstep(0.25 * RAIN_RING_LENGTH, 0.75 * RAIN_RING_LENGTH, footprint);
     const float wavenumber = TAU / RAIN_RING_LENGTH;
 
@@ -682,14 +714,14 @@ vec3 groundRings(vec2 at, float footprint)
             const float offset = randomNext(state);
             const vec2 fell = (vec2(cell) + jitter) * RAIN_RING_CELL;
 
-            const float age = fract(turnsAt(1.0 / RAIN_RING_LIFE, frame.mWaterTime) + offset) * RAIN_RING_LIFE;
+            const float age = fract(turnsAt(pace / RAIN_RING_LIFE, frame.mWaterTime) + offset) * life;
             const vec2 away = at - fell;
             const float distance = length(away);
             const float front = RAIN_RING_SPEED * age;
 
             // Nothing outside the front and nothing at the very start, as a factor rather than a jump.
             const float reached = step(distance, front) * step(1.0e-3, front);
-            const float faded = (1.0 - age / RAIN_RING_LIFE) * front / max(distance, max(0.15 * front, 1.0e-3));
+            const float faded = (1.0 - age / life) * front / max(distance, max(0.15 * front, 1.0e-3));
             const float steepness = RAIN_RING_STEEPNESS * min(faded, 1.0) * reached * detail;
 
             const float phase = wavenumber * (distance - front);
@@ -700,30 +732,91 @@ vec3 groundRings(vec2 at, float footprint)
     return ring;
 }
 
+/// Rain running down a slope too steep to ring on: thin runs straight down the plane `plane`, each a bead of water
+/// sliding down the film it leaves behind, as the tilt it puts on the shading normal in `.xyz` and how much water it
+/// carries in `.w`, from nought to one. Runs stand in columns across the slope and break every `RUNOFF_BAND`, each
+/// column's place, width, pace and whether it runs at all hashed from the column alone, so a run stays where it is
+/// from one frame to the next. What the cone cannot resolve of a run fades out.
+vec4 runoffOn(vec3 at, vec3 plane, float footprint)
+{
+    // Straight down the plane, and across it. A flat top has no way down, and takes no runoff (`wetted`).
+    const vec3 fall = vec3(0.0, 0.0, -1.0) + plane * plane.z;
+    const vec3 down = fall / max(length(fall), 1.0e-4);
+    const vec3 across = cross(plane, down);
+    const float u = dot(at, across) / RUNOFF_COLUMN;
+    const float v = dot(at, down);
+
+    uint state = steppedKey(pixelKey(uvec2(ivec2(int(floor(u)), int(floor(v / RUNOFF_BAND))))) ^ 0x7f4a7c15u);
+    const float centre = 0.3 + 0.4 * randomNext(state);
+    const float width = 0.1 + 0.12 * randomNext(state);
+    const float runs = step(randomNext(state), 0.55);
+    const float pace = 0.7 + 0.6 * randomNext(state);
+    const float offset = randomNext(state);
+
+    // Across the run, a bead's rounded section and its slope.
+    const float off = (fract(u) - centre) / width;
+    const float ridge = max(1.0 - off * off, 0.0);
+    const float sloped = -2.0 * off * step(abs(off), 1.0);
+
+    // Down it, a bead sliding downhill: its front at the end of its turn, the film it leaves behind it.
+    const float turn = fract(v / RUNOFF_BEAD - turnsAt(pace * RUNOFF_SPEED / RUNOFF_BEAD, frame.mWaterTime) + offset);
+    const float bead = turn * turn * turn * turn * (1.0 - smoothstep(0.9, 1.0, turn));
+    const float water = 0.3 + 0.7 * bead;
+
+    const float detail = 1.0 - smoothstep(0.5 * RUNOFF_COLUMN, 1.5 * RUNOFF_COLUMN, footprint);
+    const float carried = runs * water * detail;
+    return vec4(across * (sloped * carried * RUNOFF_TILT), ridge * carried);
+}
+
 /// Weathers what `resolve` built by what lies on the open ground (`VisibilityConstants::mWetness`, `mSnow`,
 /// `mRainFalling`): soaked, it darkens and turns glossy as a film of water is, and while rain falls the drops
 /// ring on it; under snow its tops whiten in drifting patches. The tops of things all the way and walls by
 /// `WET_WALL_SHARE`; nothing seen from below, the underside of a bridge or an eave. **One path**: with nothing
-/// on the ground, which is every room, every factor is one and every mix keeps what it had; the rings' loop runs
-/// only while rain falls, which the whole frame agrees on.
+/// on the ground, which is every room, the whole frame returns at once; the rings' and the runs' work runs only
+/// while rain falls, which the whole frame agrees on. Under cover by the roof map (`roofAt`) nothing is weathered,
+/// and the open ground at the foot of an edge well over it is the drip line.
 ///
 /// Up is the world's +Z, and the plane and not the shading normal says which way a surface faces, so a normal
 /// map's relief does not dry the side of each bump.
 void wetted(inout Surface surface)
 {
+    // Nothing on the ground, the whole frame's answer: every room, and a dry day, read no roof.
+    if (frame.mWetness <= 0.0 && frame.mSnow <= 0.0 && frame.mRainFalling <= 0.0)
+        return;
+
     const float up = surface.mGeometric.z;
     const float tops = clamp((up - 0.2) / 0.6, 0.0, 1.0);
     const float notBelow = clamp((up + 0.5) / 0.5, 0.0, 1.0);
     const vec3 glow = surface.mEmissiveColour;
     const float dull = 1.0 - step(WET_GLOW_FLOOR, max(max(glow.r, glow.g), glow.b));
 
+    // Flat enough for a drop to ring on (`rain ring max slope`); what is steeper sheds it.
+    const float ringable = smoothstep(frame.mRingsNone, frame.mRingsFull, up);
+
+    // Under cover: something stands over it on the roof map, looked for a square out along the way the surface faces,
+    // so a wall under an eave is covered and a wall out in the open is not. A select, which a square the frame wrote
+    // nothing to answers open.
+    const float slope = sqrt(max(1.0 - up * up, 0.0)) / max(up, 0.25);
+    const float bias = ROOF_BIAS + 0.75 * ROOF_TEXEL * min(slope, 4.0);
+    const vec2 lookOut = surface.mPosition.xy + surface.mGeometric.xy * ROOF_TEXEL;
+    const float open = surface.mPosition.z + bias < roofAt(lookOut) ? 0.0 : 1.0;
+
+    // On the drip line: open, with an edge well over it a square away on any side, which what runs off it drops from.
+    const vec2 here = surface.mPosition.xy;
+    const float clearance = surface.mPosition.z + DRIP_CLEARANCE;
+    float overhung = roofAt(here + vec2(ROOF_TEXEL, 0.0)) > clearance ? 1.0 : 0.0;
+    overhung = max(overhung, roofAt(here - vec2(ROOF_TEXEL, 0.0)) > clearance ? 1.0 : 0.0);
+    overhung = max(overhung, roofAt(here + vec2(0.0, ROOF_TEXEL)) > clearance ? 1.0 : 0.0);
+    overhung = max(overhung, roofAt(here - vec2(0.0, ROOF_TEXEL)) > clearance ? 1.0 : 0.0);
+    const float dripping = open * overhung * step(1.0e-4, frame.mDrips);
+
     // Snow first: it lies on the tops alone, in patches where it is still settling, and what it covers is not
     // what the rain wets.
     const float drift = groundNoise(surface.mPosition.xy, SNOW_PATCH);
     const float lying = smoothstep(drift * SNOW_PATCHINESS, drift * SNOW_PATCHINESS + 0.35, frame.mSnow);
-    const float snow = lying * smoothstep(0.55, 0.85, up) * dull;
+    const float snow = lying * smoothstep(0.55, 0.85, up) * dull * open;
 
-    const float wet = frame.mWetness * max(tops, WET_WALL_SHARE * notBelow) * dull * (1.0 - snow);
+    const float wet = frame.mWetness * max(tops, WET_WALL_SHARE * notBelow) * dull * (1.0 - snow) * open;
 
     const float darkened = mix(1.0, WET_DARKENING, wet);
     surface.mAlbedo *= darkened;
@@ -739,7 +832,8 @@ void wetted(inout Surface surface)
     const float standing = frame.mPuddles * smoothstep(PUDDLE_FROM, PUDDLE_FULL, frame.mWetness);
     const float level = 1.0 - 0.35 * standing;
     const float even = smoothstep(PUDDLE_FLAT_FROM, PUDDLE_FLAT_FULL, up);
-    const float puddle = smoothstep(level, level + 0.06, lowness) * step(1.0e-4, standing) * even * dull * (1.0 - snow);
+    const float puddle
+        = smoothstep(level, level + 0.06, lowness) * step(1.0e-4, standing) * even * dull * (1.0 - snow) * open;
     const float pooled = mix(1.0, PUDDLE_DARKENING, puddle);
     surface.mAlbedo *= pooled;
     surface.mAmbientAlbedo *= pooled;
@@ -747,17 +841,30 @@ void wetted(inout Surface surface)
     surface.mRoughness = mix(surface.mRoughness, PUDDLE_ROUGHNESS, puddle);
     surface.mNormal = normalize(mix(surface.mNormal, surface.mSmooth, puddle));
 
-    // The drops ringing on the film and harder on standing water, on the tops of things alone.
+    // The drops ringing on the film and harder on standing water, on what is flat and open alone, oftener and harder
+    // on the drip line; and running down what is too steep to ring on, walls by `WET_WALL_SHARE`.
     if (frame.mRainFalling > 0.0)
     {
         const float carries = smoothstep(WET_RINGS_FROM, WET_RINGS_FULL, frame.mWetness);
-        const float ringing = frame.mRainFalling * carries * tops * dull * (1.0 - snow);
-        const vec3 ring = groundRings(surface.mPosition.xy, surface.mFootprint);
+        const float falls = frame.mRainFalling * carries * dull * (1.0 - snow) * open;
+        const float drips = 1.0 + (DRIP_TILT - 1.0) * frame.mDrips * dripping;
+        const float ringing = falls * ringable * drips;
+        const vec3 ring = groundRings(surface.mPosition.xy, surface.mFootprint, mix(1.0, DRIP_PACE, dripping));
         const float tilt = mix(WET_RING_TILT, PUDDLE_RING_TILT, puddle);
         surface.mNormal = normalize(surface.mNormal - vec3(ring.xy * (tilt * ringing), 0.0));
-        const float shade = 1.0 + WET_RING_SHADE * clamp(ring.z, -1.0, 1.0) * ringing;
+        const float shade = 1.0 + WET_RING_SHADE * clamp(ring.z, -1.0, 1.0) * min(ringing, 1.0);
         surface.mAlbedo *= shade;
         surface.mAmbientAlbedo *= shade;
+
+        const float running = falls * frame.mRunoff * (1.0 - ringable) * max(tops, WET_WALL_SHARE * notBelow);
+        const vec4 run = runoffOn(surface.mPosition, surface.mGeometric, surface.mFootprint);
+        surface.mNormal = normalize(surface.mNormal - run.xyz * running);
+        const float carried = min(run.w * running, 1.0);
+        const float streaked = mix(1.0, RUNOFF_DARKENING, carried);
+        surface.mAlbedo *= streaked;
+        surface.mAmbientAlbedo *= streaked;
+        surface.mSpecular = max(surface.mSpecular, vec3(WET_F0 * carried));
+        surface.mRoughness = mix(surface.mRoughness, min(surface.mRoughness, RUNOFF_ROUGHNESS), carried);
     }
 
     surface.mAlbedo = mix(surface.mAlbedo, SNOW_ALBEDO, snow);

@@ -261,6 +261,12 @@ namespace Rtx
         // behind the bin, whose kernels bind sets of their own at the stages' bind point. The air's two launches
         // read what stands pushed for the sprites'.
         mPasses.mInputs.push(commands, TraceBind::Launches, inputs);
+
+        // The roofs only where the ground has weather on it, which a room never has: every other frame's surfaces
+        // read nothing of the map, since every factor it would scale is nought.
+        if (what.mSampled.mWetness > 0.0f || what.mSampled.mSnow > 0.0f || what.mSampled.mRainFalling > 0.0f)
+            recordRoofMap(commands, SpriteLaunch{ .mKernels = mPasses.mKernels, .mTuple = tuple, .mTimer = what.mTimer });
+
         if (drawsSprites)
         {
             // Nearly every frame has no shelter in it: nothing falls, or what falls is the kind a roof does not

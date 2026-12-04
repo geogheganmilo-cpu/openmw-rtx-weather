@@ -38,6 +38,11 @@ namespace Rtx
     /// says there is shelter in it (`VisibilityConstants::mShelterHeight`).
     void recordSpriteShelter(VkCommandBuffer commands, const SpriteLaunch& sprites);
 
+    /// Writes the roof map, `roofmap.rgen`: one ray straight down a square, `Shaders::ROOF_TEXELS` squared of them,
+    /// into the bin's own table (`SpriteTables::mRoofs`). After the frame's block is written and before the stages,
+    /// which read it where they weather a surface (`wetted`). For a frame whose block has weather on the ground.
+    void recordRoofMap(VkCommandBuffer commands, const SpriteLaunch& roofs);
+
     /// Writes a `Shaders::GpuEmitterFrame` for each emitter the bin took, `spriteemitters.rgen`. After the frame's
     /// block is written, which names the rows, and before the trace that reads them.
     void recordSpriteEmitters(VkCommandBuffer commands, const SpriteLaunch& emitters);

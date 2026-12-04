@@ -47,6 +47,9 @@ namespace Rtx
 
         /// What each emitter is for this camera.
         SpriteEmitters,
+
+        /// The roofs around the eye, which keep the weather off the ground under them.
+        RoofMap,
     };
 
     /// A kernel the trace made, and which of its kernels it is.
@@ -174,6 +177,7 @@ namespace Rtx
         LaunchPipeline mDepth;
         LaunchPipeline mSpriteShelter;
         LaunchPipeline mSpriteEmitters;
+        LaunchPipeline mRoofMap;
         std::unique_ptr<TracePipeline<Shaders::PuffConstants>> mSpriteComposite;
         StagePipeline mIntegrate;
 

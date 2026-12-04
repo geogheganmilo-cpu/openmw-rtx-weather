@@ -272,6 +272,7 @@ openmw_rtx_layer(
         world/atmosphere.cpp
         world/fogbuilder.cpp
         world/frameworld.cpp
+        world/lightning.cpp
         world/moon.cpp
         world/skycontent.cpp
         world/skylight.cpp
@@ -283,6 +284,7 @@ openmw_rtx_layer(
         world/fogbuilder.hpp
         world/fognoise.hpp
         world/frameworld.hpp
+        world/lightning.hpp
         world/moon.hpp
         world/skycontent.hpp
         world/skylight.hpp

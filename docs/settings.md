@@ -183,6 +183,19 @@ four thousand units from the camera.
 
 Takes effect at once.
 
+### lightning brightness
+
+| Type | Range | Default |
+|---|---|---|
+| float | 0 to 3 | 1.0 |
+
+How brightly a thunderstorm's lightning lights the world. Each strike stands somewhere in the sky, higher the nearer
+and brighter it is, and lights the land, the clouds and the air from there for as long as the game's flash lasts,
+casting shadows and glinting off wet ground. 0 leaves the game's own flash, an even brightening from nowhere; 1 as
+shipped; 3 thrice.
+
+Takes effect at once.
+
 ### snow cover
 
 | Type | Default |

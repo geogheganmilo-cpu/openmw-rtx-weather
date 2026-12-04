@@ -154,6 +154,18 @@ namespace MWRender
         mGround.step(world.mGameTime, world.mGameHour, fallOf(world), pace);
     }
 
+    void SkyReader::watchLightning(const WorldState& world)
+    {
+        const auto rgb = [](const osg::Vec4f& colour) { return osg::Vec3f(colour.x(), colour.y(), colour.z()); };
+        mLightning.watch(
+            Rtx::Lightning::Colours{
+                .mSun = rgb(world.mSunColour),
+                .mAmbient = rgb(world.mAmbientBeforeNightEye),
+                .mFog = rgb(world.mAir.mColour),
+            },
+            world.isOutdoors() && !world.mRoom.has_value());
+    }
+
     Rtx::WorldReading SkyReader::read(const SkyState& sky, const WorldState& world, const Precipitation& falling,
         const double seconds, const float reach) const
     {
@@ -171,9 +183,19 @@ namespace MWRender
         const std::optional<Rtx::Daylight> room
             = world.mRoom.has_value() ? std::optional(Rtx::makeRoomLight(*world.mRoom)) : std::nullopt;
 
+        // The game's lightning lifts the sun's, the ambient's and the fog's colours by one white, which would light
+        // the whole world evenly from nowhere: taken back off them here, and lit from where the strike stands
+        // instead (`Rtx::strikeLight`). Left as the game draws it where `lightning brightness` is nought.
+        const float brightness = Settings::rtx().mLightningBrightness.get();
+        const float flash = room.has_value() || !(brightness > 0.0f) ? 0.0f : mLightning.getFlash();
+        const auto unlit = [flash](const osg::Vec4f& colour) {
+            const auto less = [flash](const float channel) { return std::max(channel - flash, 0.0f); };
+            return osg::Vec4f(less(colour.x()), less(colour.y()), less(colour.z()), colour.w());
+        };
+
         // The horizon is the fog and the zenith is the sky's own, which is the pair Morrowind
         // records. Decoded here, because the world does not know what a transport is.
-        const osg::Vec3f haze = room.has_value() ? room->mSkyHorizon : Rtx::decodeColour(world.mAir.mColour);
+        const osg::Vec3f haze = room.has_value() ? room->mSkyHorizon : Rtx::decodeColour(unlit(world.mAir.mColour));
 
         // Whether there is a sky to draw, as the game decides it (`WorldState::mSkyShown`). Off, the
         // rasterizer hides the sky node whole and clears to the fog colour, while the sun and weather go
@@ -194,12 +216,13 @@ namespace MWRender
             // night with the disc hidden.
             .mSunShare = Rtx::sunShareAt(world.mGameHour, sky.mTimes),
             .mSunShareAloft = Rtx::sunShareAloft(world.mGameHour, sky.mTimes),
-            .mSunColour = Rtx::decodeColour(world.mSunColour),
-            .mAmbient = Rtx::decodeColour(world.mAmbientBeforeNightEye),
+            .mSunColour = Rtx::decodeColour(unlit(world.mSunColour)),
+            .mAmbient = Rtx::decodeColour(unlit(world.mAmbientBeforeNightEye)),
             .mDiscColour = Rtx::decodeColour(weather.mSunDiscColor),
             .mGlare = weather.mGlareView,
         };
-        const Rtx::Skylight light = room.has_value() ? room->mLight : Rtx::makeSkylight(reading);
+        Rtx::Skylight light = room.has_value() ? room->mLight : Rtx::makeSkylight(reading);
+        Rtx::strikeLight(light, mLightning.getBolt(), flash, brightness);
 
         // The record and not the ramp `FogManager` made of it, which exists to hide a far clip plane: its
         // depth, and the distant fog's factor and offset, the offset a percentage as `WeatherManager` hands

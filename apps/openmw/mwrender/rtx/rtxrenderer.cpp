@@ -1068,7 +1068,10 @@ namespace MWRender
 
         // The ground's soaking, by the game's clock, sky or none: rain falls while the eye is indoors.
         if (!frame.mPaused)
+        {
             mSky.soak(frame.mWorld);
+            mSky.watchLightning(frame.mWorld);
+        }
 
         // After the step, so the frame is drawn at the moment asked for and not one step past it.
         if (const std::optional<Rtx::AirClock> held = mRun.getHeldAir())

@@ -7,6 +7,7 @@
 #include <components/rtx/environment/skybuilder.hpp>
 #include <components/rtx/scene/rowhold.hpp>
 #include <components/rtx/world/frameworld.hpp>
+#include <components/rtx/world/lightning.hpp>
 #include <components/rtx/world/moon.hpp>
 #include <components/rtx/world/skycontent.hpp>
 #include <components/rtx/world/wetness.hpp>
@@ -77,6 +78,10 @@ namespace MWRender
         /// a room.
         void soak(const WorldState& world);
 
+        /// Looks for the game's lightning in this frame's colours (`Rtx::Lightning`): every unpaused frame, before
+        /// `read`.
+        void watchLightning(const WorldState& world);
+
         /// Stands the sky's clock where `air` says. The fog's carry is the renderer's
         /// (`Rtx::Renderer::holdAir`), and a host holds both together as they are one moment.
         void holdAir(const Rtx::AirClock& air) { mClock = air.mSky; }
@@ -119,6 +124,9 @@ namespace MWRender
         /// How soaked the open ground is, how much snow lies on it and how much fog has banked up, stepped by
         /// `soak`.
         Rtx::GroundWeather mGround;
+
+        /// The game's lightning as its colours show it, watched by `watchLightning`.
+        Rtx::Lightning mLightning;
 
         /// `Weather_Timescale_Clouds`, read where a world is attached: the content's word on how
         /// its decks are paced (`Sky::cloudScrollStep`).

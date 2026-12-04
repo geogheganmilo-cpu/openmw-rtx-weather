@@ -48,7 +48,7 @@ namespace Rtx
             float high = std::numeric_limits<float>::lowest();
             for (const auto& [x, y] : { std::pair(a.mSun, b.mSun), std::pair(a.mAmbient, b.mAmbient),
                      std::pair(a.mFog, b.mFog) })
-                for (int channel = 0; channel < 3; ++channel)
+                for (std::size_t channel = 0; channel < 3; ++channel)
                 {
                     const float rise = x[channel] - y[channel];
                     low = std::min(low, rise);

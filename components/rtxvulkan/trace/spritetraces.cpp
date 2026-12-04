@@ -41,6 +41,12 @@ namespace Rtx
         bind(commands, launch);
         launch.traceRays(commands, Shaders::ROOF_TEXELS, Shaders::ROOF_TEXELS);
 
+        // The basins read the heights just written, and write the map's second half.
+        handOver(commands, Use::sBufferShaderReadWrite, Use::sBufferShaderReadWrite);
+        const TracePipeline<NoConstants>& basins = roofs.mKernels.launch(Launch::BasinMap, roofs.mTuple);
+        bind(commands, basins);
+        basins.traceRays(commands, Shaders::ROOF_TEXELS, Shaders::ROOF_TEXELS);
+
         // Read by the stages, launches and dispatches both.
         handOver(commands, Use::sBufferShaderReadWrite, Use::sBufferShaderRead);
     }

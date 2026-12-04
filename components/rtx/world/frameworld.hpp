@@ -78,6 +78,9 @@ namespace Rtx
         float mRunoff = 0.0f;
         float mDrips = 0.0f;
 
+        /// Which way and how hard the wind drives the rain sideways (`VisibilityConstants::mRainSlant`).
+        osg::Vec2f mRainSlant;
+
         /// How far over the eye a roof keeps what is falling off, or nought where nothing falling
         /// is kept off — `Shaders::VisibilityConstants::mShelterHeight`, which is the game's
         /// occluder box and not a number decided here.

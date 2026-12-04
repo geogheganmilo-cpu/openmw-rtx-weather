@@ -125,6 +125,7 @@ set(RTX_SHADERS
     shaders/upscale/fsrinstability.comp
     shaders/upscale/fsrlumapyramid.comp
     shaders/upscale/fsrreactivity.comp
+    shaders/trace/basinmap.rgen
     shaders/trace/bounce.comp
     shaders/trace/direct.comp
     shaders/trace/fogdepth.rgen

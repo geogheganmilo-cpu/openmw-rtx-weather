@@ -36,6 +36,18 @@ namespace MWRender
 {
     namespace
     {
+        /// The weather's own wind at which rain drives full into a wall: a thunderstorm's, as Morrowind records it.
+        constexpr float sWallSoakingWind = 0.5f;
+
+        /// Which way and how hard the rain is driven sideways (`Rtx::WorldReading::mRainSlant`). The way the game's
+        /// rain drifts, `Precipitation::updateRainParameters`'s: toward the world's -Y, the more the harder the wind
+        /// blows. How hard by the weather's settled wind and not the gust, so a wall does not flicker wet with each
+        /// one; full at `sWallSoakingWind`, since the game's own tilt is a degree or two at most.
+        osg::Vec2f rainSlant(const float baseWind)
+        {
+            return osg::Vec2f(0.0f, -std::clamp(baseWind / sWallSoakingWind, 0.0f, 1.0f));
+        }
+
         /// The cosine of `degrees` of slope from the flat.
         float slopeCosine(const float degrees)
         {
@@ -285,6 +297,7 @@ namespace MWRender
             .mRingsNone = slopeCosine(Settings::rtx().mRainRingMaxSlope.get() + 5.0f),
             .mRunoff = Settings::rtx().mWetWeather.get() ? Settings::rtx().mRainRunoff.get() : 0.0f,
             .mDrips = Settings::rtx().mWetWeather.get() ? Settings::rtx().mRainDrips.get() : 0.0f,
+            .mRainSlant = rainSlant(weather.mBaseWindSpeed),
 
             // The top of the box the rasterizer's `PrecipitationOccluder::update` draws its depth
             // map from: the precipitation's own range and a cell over it, above the eye. Nought

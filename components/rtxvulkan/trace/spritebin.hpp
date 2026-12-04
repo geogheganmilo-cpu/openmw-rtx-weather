@@ -155,7 +155,8 @@ namespace Rtx
         /// One word of presence bits a tile, `Shaders::GpuTables::mSpritePresence`.
         GrowableBuffer mPresence;
 
-        /// `Shaders::ROOF_TEXELS` squared heights, `SpriteTables::mRoofs`. Its size never changes.
+        /// `Shaders::ROOF_TEXELS` squared heights and as many basin depths, `SpriteTables::mRoofs`. Its size never
+        /// changes.
         GrowableBuffer mRoofs;
 
         /// How many entries the last bin here came to, written by the pass and read back before the

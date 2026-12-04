@@ -994,6 +994,15 @@ namespace Rtx::Shaders
     /// The height a square with nothing over it stands at, far under anything the map can be asked of.
     const float ROOF_NONE = -1.0e30f;
 
+    /// How far round a square the basin map looks for the ground it lies under, in squares, and the stride it looks
+    /// at: four metres across, about a terrain vertex either side, so a dip in the land shows and a pebble's does not.
+    const int BASIN_REACH = 8;
+    const int BASIN_STRIDE = 2;
+
+    /// How far over a square its neighbour may stand and still be the ground round it, in world units: past it the
+    /// neighbour is a wall, a crate or a roof, which no water runs off into the square.
+    const float BASIN_RIM = 20.0f;
+
     /// Where a sprite's rim starts, as a share of its radius, for the taper `spriteTaper` puts back
     /// on a disc the mip chain averaged into its own square.
     ///

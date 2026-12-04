@@ -50,6 +50,9 @@ namespace Rtx
 
         /// The roofs around the eye, which keep the weather off the ground under them.
         RoofMap,
+
+        /// The dips in the ground under the roofs, where puddles stand.
+        BasinMap,
     };
 
     /// A kernel the trace made, and which of its kernels it is.
@@ -178,6 +181,7 @@ namespace Rtx
         LaunchPipeline mSpriteShelter;
         LaunchPipeline mSpriteEmitters;
         LaunchPipeline mRoofMap;
+        LaunchPipeline mBasinMap;
         std::unique_ptr<TracePipeline<Shaders::PuffConstants>> mSpriteComposite;
         StagePipeline mIntegrate;
 

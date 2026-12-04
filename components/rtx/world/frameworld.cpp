@@ -181,6 +181,7 @@ namespace Rtx
         constants.mRingsNone = reading.mRingsNone;
         constants.mRunoff = reading.mOutdoors ? reading.mRunoff : 0.0f;
         constants.mDrips = reading.mOutdoors ? reading.mDrips : 0.0f;
+        constants.mRainSlant = reading.mOutdoors ? reading.mRainSlant : osg::Vec2f();
 
         options.mExposureBias = light.mExposureBias;
         options.mGlare = reading.mSunGlare;

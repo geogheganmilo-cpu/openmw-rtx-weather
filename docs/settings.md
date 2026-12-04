@@ -138,9 +138,10 @@ Takes effect at once.
 |---|---|---|
 | float | 0 to 2 | 1.0 |
 
-How much standing water soaked ground holds, in patches over flat, open ground, once it is about half soaked: dark,
-smooth water that reflects as the sea does and rings with the rain while it falls. 0 is none, 1 as shipped, 2 twice
-the cover. Needs `wet weather`.
+How much standing water soaked ground holds, once it is about half soaked: dark, smooth water that reflects as the sea
+does and rings with the rain while it falls. Water stands where the ground dips, deepest dips first, never on a
+hillside or a steady slope, and spreads into shallower dips the wetter the ground and the higher this is. Flat paving
+holds a few shallow puddles only at 2. 0 is none, 1 as shipped, 2 twice the cover. Needs `wet weather`.
 
 Takes effect at once.
 

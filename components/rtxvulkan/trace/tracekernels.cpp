@@ -28,11 +28,13 @@ namespace Rtx
         constexpr std::string_view sShelterModule = "spriteshelter.rgen.spv";
         constexpr std::string_view sEmittersModule = "spriteemitters.rgen.spv";
         constexpr std::string_view sRoofModule = "roofmap.rgen.spv";
+        constexpr std::string_view sBasinModule = "basinmap.rgen.spv";
         constexpr std::string_view sCompositeModule = "spritecomposite.rgen.spv";
         constexpr std::string_view sIntegrateModule = "fogintegrate.comp.spv";
 
-        /// The kernels no tuple changes: the air's depth and integrate, the sprites' three launches, and the roofs'.
-        constexpr std::uint32_t sSingles = 6;
+        /// The kernels no tuple changes: the air's depth and integrate, the sprites' three launches, and the roof
+        /// and basin maps'.
+        constexpr std::uint32_t sSingles = 7;
 
         /// How many kernels a frame draws with: a stage's each, the froxels' launch, and the ones no tuple changes.
         constexpr auto sDrawing = static_cast<std::uint32_t>(sStages.size()) + 1 + sSingles;
@@ -41,7 +43,7 @@ namespace Rtx
         std::vector<std::string_view> everyModule()
         {
             std::vector<std::string_view> modules{ sScatterModule, sDepthModule, sShelterModule, sEmittersModule,
-                sCompositeModule, sIntegrateModule, sRoofModule };
+                sCompositeModule, sIntegrateModule, sRoofModule, sBasinModule };
             for (const StageRow& row : sStages)
                 if (std::ranges::find(modules, row.mModule) == modules.end())
                     modules.push_back(row.mModule);
@@ -107,6 +109,7 @@ namespace Rtx
             Composite,
             Integrate,
             Roofs,
+            Basins,
         };
 
         Kind mKind = Kind::Stage;
@@ -174,7 +177,8 @@ namespace Rtx
         // Queued after the stages, which take seconds a kernel where these take tens of milliseconds: a hand takes
         // up whatever is next.
         for (const Slot::Kind single : { Slot::Kind::Depth, Slot::Kind::Shelter, Slot::Kind::Emitters,
-                 Slot::Kind::Composite, Slot::Kind::Integrate, Slot::Kind::Roofs })
+                 Slot::Kind::Composite, Slot::Kind::Integrate, Slot::Kind::Roofs,
+                 Slot::Kind::Basins })
             slots.push_back(Slot{ .mKind = single, .mTuple = whole });
         assert(slots.size() == sDrawing && "a kernel a frame draws with that the count leaves out");
 
@@ -345,6 +349,9 @@ namespace Rtx
             case Slot::Kind::Roofs:
                 mRoofMap = launch(sRoofModule, "roof map", sWholeTuple);
                 return;
+            case Slot::Kind::Basins:
+                mBasinMap = launch(sBasinModule, "basin map", sWholeTuple);
+                return;
             case Slot::Kind::Composite:
                 mSpriteComposite = std::make_unique<TracePipeline<Shaders::PuffConstants>>(mDevice, *mCode,
                     TracePipelineSpec{ .mLayout = mLayouts.mComposite,
@@ -433,6 +440,8 @@ namespace Rtx
                 return *mSpriteShelter;
             case Launch::RoofMap:
                 return *mRoofMap;
+            case Launch::BasinMap:
+                return *mBasinMap;
             case Launch::SpriteEmitters:
                 break;
         }
@@ -469,6 +478,7 @@ namespace Rtx
         out.push_back(NamedKernel{ "sprite shelter", mSpriteShelter.get(), whole });
         out.push_back(NamedKernel{ "sprite emitters", mSpriteEmitters.get(), whole });
         out.push_back(NamedKernel{ "roof map", mRoofMap.get(), whole });
+        out.push_back(NamedKernel{ "basin map", mBasinMap.get(), whole });
         out.push_back(NamedKernel{ "fog integrate", mIntegrate.get(), whole });
     }
 }

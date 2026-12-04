@@ -1,0 +1,46 @@
+#version 460
+
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_shader_image_load_formatted : require
+#extension GL_EXT_ray_tracing : require
+
+// How far each square of the roof map lies under the ground round it: the mean height of its neighbours over
+// `BASIN_REACH` squares less its own, into the map's second half, where `wetted` stands puddles. Water runs downhill
+// into a dip and stands there; on the flat and on a steady slope the neighbours average to the square's own height,
+// and nothing stands. A neighbour more than `BASIN_RIM` over the square is a wall, a crate or a roof and not the
+// ground, and counts for nothing, so the foot of every wall is not a basin.
+//
+// After `roofmap.rgen`, which wrote the heights it reads. A launch beside it and not a dispatch, so the pair binds
+// what the launches bind; it casts no ray.
+
+#include "look.h"
+#include "scene.h"
+
+#include "lib/bindings.glsl"
+#include "lib/roofs.glsl"
+
+void main()
+{
+    const ivec2 square = ivec2(gl_LaunchIDEXT.xy);
+    const int side = int(ROOF_TEXELS);
+    const int last = side - 1;
+    RoofHeights map = RoofHeights(frame.mTables.mRoofHeights);
+
+    const float centre = map.at[square.y * side + square.x];
+    const bool ground = centre > 0.5 * ROOF_NONE;
+
+    float sum = 0.0;
+    float count = 0.0;
+    for (int y = -BASIN_REACH; y <= BASIN_REACH; y += BASIN_STRIDE)
+        for (int x = -BASIN_REACH; x <= BASIN_REACH; x += BASIN_STRIDE)
+        {
+            const ivec2 at = clamp(square + ivec2(x, y), ivec2(0), ivec2(last));
+            const float height = map.at[at.y * side + at.x];
+            const bool counts = height > 0.5 * ROOF_NONE && height < centre + BASIN_RIM;
+            sum += counts ? height - centre : 0.0;
+            count += counts ? 1.0 : 0.0;
+        }
+
+    const float depth = ground && count > 0.0 ? max(sum / count, 0.0) : 0.0;
+    map.at[side * side + square.y * side + square.x] = depth;
+}

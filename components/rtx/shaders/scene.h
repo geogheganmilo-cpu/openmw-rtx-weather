@@ -901,7 +901,8 @@ namespace Rtx::Shaders
 
         /// The roofs around the eye: `ROOF_TEXELS` by `ROOF_TEXELS` floats, row by row, each the height of the
         /// topmost static straight over its square (`roofmap.rgen`), which `wetted` holds a surface's height
-        /// against to keep the weather off what stands under cover. The trace's own like the sprites', written
+        /// against to keep the weather off what stands under cover; then as many again, how far each square lies
+        /// under the ground round it (`basinmap.rgen`), where puddles stand. The trace's own like the sprites', written
         /// only in a frame with weather on the ground, and nought in a block that never wrote it.
         uint64 mRoofHeights;
     };

@@ -39,7 +39,7 @@ namespace Rtx
     void recordSpriteShelter(VkCommandBuffer commands, const SpriteLaunch& sprites);
 
     /// Writes the roof map, `roofmap.rgen`: one ray straight down a square, `Shaders::ROOF_TEXELS` squared of them,
-    /// into the bin's own table (`SpriteTables::mRoofs`). After the frame's block is written and before the stages,
+    /// into the bin's own table (`SpriteTables::mRoofs`), and the basins under it beside them (`basinmap.rgen`). After the frame's block is written and before the stages,
     /// which read it where they weather a surface (`wetted`). For a frame whose block has weather on the ground.
     void recordRoofMap(VkCommandBuffer commands, const SpriteLaunch& roofs);
 

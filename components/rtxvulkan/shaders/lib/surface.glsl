@@ -590,8 +590,9 @@ vec2 shiftToRelief(inout TexturePoint point, Hit hit, GpuMaterial material, vec3
 ///        at Balmora or in the census office. The albedo, the reflectance and the roughness are read
 ///        either way, because the energy the hit sends back is theirs.
 /// @param normalMap `NORMAL_MAP_MARCHES`, `NORMAL_MAP_STORED` or `NORMAL_MAP_UNREAD`, a constant of the call.
-/// How much of the tops of things' soaking a wall takes: rain blown onto it, and running down it.
-const float WET_WALL_SHARE = 0.35;
+/// How much of the tops of things' soaking a wall takes in still air: the splash off the ground at its foot and what
+/// runs down it. A wall facing into a wind-driven rain takes more, up to all of it (`VisibilityConstants::mRainSlant`).
+const float WET_WALL_SHARE = 0.15;
 
 /// What a soaked surface keeps of its albedo: water filling the pores of stone, earth and wood darkens them.
 const float WET_DARKENING = 0.6;
@@ -622,8 +623,8 @@ const float WET_RING_SHADE = 0.3;
 const float PUDDLE_DARKENING = 0.35;
 const float PUDDLE_ROUGHNESS = 0.03;
 
-/// How wide the ground's low patches are, in world units, the broad one and the detail on its edge, and how flat a
-/// top must be to hold water.
+/// How wide the noise that frays a puddle's edge is, in world units, the broad one and the detail on it, and how flat
+/// a top must be to hold water.
 const float PUDDLE_PATCH = 260.0;
 const float PUDDLE_DETAIL = 70.0;
 const float PUDDLE_FLAT_FROM = 0.97;
@@ -632,6 +633,13 @@ const float PUDDLE_FLAT_FULL = 0.995;
 /// How soaked the ground must be before water stands on it, from the first puddle to the full cover.
 const float PUDDLE_FROM = 0.45;
 const float PUDDLE_FULL = 1.0;
+
+/// How deep a dip must be to hold water once the ground is soaked at `puddles` one, in world units, a couple of
+/// centimetres: wetter ground and more `puddles` fill shallower ones. How far the frayed edge reaches either way, and
+/// how soft it is.
+const float PUDDLE_DEPTH = 1.5;
+const float PUDDLE_FRAY = 2.0;
+const float PUDDLE_EDGE = 0.8;
 
 /// How much harder the rings tilt standing water than a film: deep enough to carry them whole.
 const float PUDDLE_RING_TILT = 2.0;
@@ -778,7 +786,7 @@ vec4 runoffOn(vec3 at, vec3 plane, float footprint)
 ///
 /// Up is the world's +Z, and the plane and not the shading normal says which way a surface faces, so a normal
 /// map's relief does not dry the side of each bump.
-void wetted(inout Surface surface)
+void wetted(inout Surface surface, bool actor)
 {
     // Nothing on the ground, the whole frame's answer: every room, and a dry day, read no roof.
     if (frame.mWetness <= 0.0 && frame.mSnow <= 0.0 && frame.mRainFalling <= 0.0)
@@ -789,6 +797,15 @@ void wetted(inout Surface surface)
     const float notBelow = clamp((up + 0.5) / 0.5, 0.0, 1.0);
     const vec3 glow = surface.mEmissiveColour;
     const float dull = 1.0 - step(WET_GLOW_FLOOR, max(max(glow.r, glow.g), glow.b));
+
+    // A person or a creature gets wet and nothing more: no drop rings or runs on them, no snow settles on them and
+    // no water stands on them.
+    const float grounded = actor ? 0.0 : 1.0;
+
+    // How much of the rain reaches it: the tops of things all of it, and a wall what still air splashes on it, or
+    // more as it faces into a rain the wind drives at it.
+    const float windward = clamp(-dot(surface.mGeometric.xy, frame.mRainSlant), 0.0, 1.0);
+    const float exposed = max(tops, max(WET_WALL_SHARE, windward) * notBelow);
 
     // Flat enough for a drop to ring on (`rain ring max slope`); what is steeper sheds it.
     const float ringable = smoothstep(frame.mRingsNone, frame.mRingsFull, up);
@@ -808,15 +825,15 @@ void wetted(inout Surface surface)
     overhung = max(overhung, roofAt(here - vec2(ROOF_TEXEL, 0.0)) > clearance ? 1.0 : 0.0);
     overhung = max(overhung, roofAt(here + vec2(0.0, ROOF_TEXEL)) > clearance ? 1.0 : 0.0);
     overhung = max(overhung, roofAt(here - vec2(0.0, ROOF_TEXEL)) > clearance ? 1.0 : 0.0);
-    const float dripping = open * overhung * step(1.0e-4, frame.mDrips);
+    const float dripping = open * overhung * step(1.0e-4, frame.mDrips) * grounded;
 
     // Snow first: it lies on the tops alone, in patches where it is still settling, and what it covers is not
     // what the rain wets.
     const float drift = groundNoise(surface.mPosition.xy, SNOW_PATCH);
     const float lying = smoothstep(drift * SNOW_PATCHINESS, drift * SNOW_PATCHINESS + 0.35, frame.mSnow);
-    const float snow = lying * smoothstep(0.55, 0.85, up) * dull * open;
+    const float snow = lying * smoothstep(0.55, 0.85, up) * dull * open * grounded;
 
-    const float wet = frame.mWetness * max(tops, WET_WALL_SHARE * notBelow) * dull * (1.0 - snow) * open;
+    const float wet = frame.mWetness * exposed * dull * (1.0 - snow) * open;
 
     const float darkened = mix(1.0, WET_DARKENING, wet);
     surface.mAlbedo *= darkened;
@@ -825,15 +842,18 @@ void wetted(inout Surface surface)
     const float film = mix(WET_WALL_ROUGHNESS, WET_FLOOR_ROUGHNESS, tops);
     surface.mRoughness = mix(surface.mRoughness, min(surface.mRoughness, film), wet);
 
-    // Standing water in the low patches of flat, open tops, grown by how soaked the ground is and `puddles`: dark,
-    // smooth, and flat whatever relief the surface's own map painted.
+    // Standing water where the ground dips, as water runs downhill and stands: the basin map says how far a place
+    // lies under the ground round it, nought on the flat and on a hillside, and the wetter the ground and the more
+    // `puddles`, the shallower a dip that fills. Dark, smooth, and flat whatever relief the surface's own map
+    // painted. The noise frays the edge, and lets a soaked yard hold a few shallow puddles at a high `puddles`.
     const float lowness = groundNoise(surface.mPosition.xy, PUDDLE_PATCH) * 0.7
         + groundNoise(surface.mPosition.xy + vec2(37.0, 91.0), PUDDLE_DETAIL) * 0.3;
     const float standing = frame.mPuddles * smoothstep(PUDDLE_FROM, PUDDLE_FULL, frame.mWetness);
-    const float level = 1.0 - 0.35 * standing;
+    const float depth = basinAt(surface.mPosition.xy) + (lowness - 0.5) * PUDDLE_FRAY;
+    const float fills = PUDDLE_DEPTH / max(standing, 1.0e-3);
     const float even = smoothstep(PUDDLE_FLAT_FROM, PUDDLE_FLAT_FULL, up);
-    const float puddle
-        = smoothstep(level, level + 0.06, lowness) * step(1.0e-4, standing) * even * dull * (1.0 - snow) * open;
+    const float puddle = smoothstep(fills, fills + PUDDLE_EDGE, depth) * step(1.0e-4, standing) * even * dull
+        * (1.0 - snow) * open * grounded;
     const float pooled = mix(1.0, PUDDLE_DARKENING, puddle);
     surface.mAlbedo *= pooled;
     surface.mAmbientAlbedo *= pooled;
@@ -846,7 +866,7 @@ void wetted(inout Surface surface)
     if (frame.mRainFalling > 0.0)
     {
         const float carries = smoothstep(WET_RINGS_FROM, WET_RINGS_FULL, frame.mWetness);
-        const float falls = frame.mRainFalling * carries * dull * (1.0 - snow) * open;
+        const float falls = frame.mRainFalling * carries * dull * (1.0 - snow) * open * grounded;
         const float drips = 1.0 + (DRIP_TILT - 1.0) * frame.mDrips * dripping;
         const float ringing = falls * ringable * drips;
         const vec3 ring = groundRings(surface.mPosition.xy, surface.mFootprint, mix(1.0, DRIP_PACE, dripping));
@@ -856,7 +876,7 @@ void wetted(inout Surface surface)
         surface.mAlbedo *= shade;
         surface.mAmbientAlbedo *= shade;
 
-        const float running = falls * frame.mRunoff * (1.0 - ringable) * max(tops, WET_WALL_SHARE * notBelow);
+        const float running = falls * frame.mRunoff * (1.0 - ringable) * exposed;
         const vec4 run = runoffOn(surface.mPosition, surface.mGeometric, surface.mFootprint);
         surface.mNormal = normalize(surface.mNormal - run.xyz * running);
         const float carried = min(run.w * running, 1.0);
@@ -1314,7 +1334,7 @@ Surface resolve(Hit hit, vec3 origin, vec3 direction, bool detailed, uint normal
     surface.mAlbedo = lit ? min(surface.mAlbedo + sheet, vec3(1.0)) : surface.mAlbedo;
     surface.mAmbientAlbedo = lit ? min(surface.mAmbientAlbedo + sheet, vec3(1.0)) : surface.mAmbientAlbedo;
 
-    wetted(surface);
+    wetted(surface, (instance.mClass & (MASK_ACTOR | MASK_FIRST_PERSON)) != 0u);
 
     return surface;
 }

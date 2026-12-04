@@ -42,7 +42,8 @@ namespace Rtx
         // address of the sprites and the list, and a scene with no sprites bins none.
         for (GrowableBuffer* table : { &mSprites, &mEmitterFrames, &mOrder, &mRects, &mTileList, &mPresence })
             table->ensure(0);
-        mRoofs.ensure(VkDeviceSize{ Shaders::ROOF_TEXELS } * Shaders::ROOF_TEXELS * sizeof(float));
+        // The heights, then the basins under them.
+        mRoofs.ensure(2 * VkDeviceSize{ Shaders::ROOF_TEXELS } * Shaders::ROOF_TEXELS * sizeof(float));
         mReport.writable<std::uint32_t>(0, 1).front() = 0;
     }
 

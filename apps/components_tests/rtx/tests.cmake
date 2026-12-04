@@ -131,7 +131,6 @@ target_sources(
         rtx/view/offscreentrace.cpp
         rtx/world/fogbuilder.cpp
         rtx/world/frameworld.cpp
-        rtx/world/lightning.cpp
         rtx/world/moon.cpp
         rtx/world/skylight.cpp
         rtx/world/sun.cpp

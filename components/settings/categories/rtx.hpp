@@ -77,11 +77,6 @@ namespace Settings
         /// as shipped, two for twice.
         SettingValue<float> mRainDrips{ mIndex, "RTX", "rain drips", makeClampSanitizerFloat(0.0f, 2.0f) };
 
-        /// How brightly a lightning strike lights the world from where it stands: nought for the game's own even
-        /// flash, one as shipped, three for thrice.
-        SettingValue<float> mLightningBrightness{ mIndex, "RTX", "lightning brightness",
-            makeClampSanitizerFloat(0.0f, 3.0f) };
-
         /// Whether snow settles on the tops of things and melts afterwards (`Rtx::GroundWeather`, `wetted`).
         SettingValue<bool> mSnowCover{ mIndex, "RTX", "snow cover" };
 
